@@ -3398,5 +3398,95 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
   }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"] });
 })();
 </script>
+<script>
+/* ===== 사이트 파일(HTML · CSS · JS)이 바뀌면 새로고침 안내 ===== */
+(function () {
+  if (window.parent !== window && /[?&]preview=1/.test(location.search)) return;   // 편집기 미리보기에서는 안 해요
+  var EVERY = 60000;                 // 확인 간격 (ms)
+  var base = {}, shown = false, busy = false;
+
+  function hash(s) {
+    var h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return h + ":" + s.length;
+  }
+  function files() {                 // 지금 페이지가 쓰는 같은 사이트의 html · css · js
+    var list = [location.origin + location.pathname];
+    document.querySelectorAll("script[src], link[rel='stylesheet'][href]").forEach(function (n) {
+      try {
+        var a = new URL(n.getAttribute("src") || n.getAttribute("href"), location.href);
+        var u = a.origin + a.pathname;
+        if (a.origin === location.origin && list.indexOf(u) < 0) list.push(u);
+      } catch (e) {}
+    });
+    return list;
+  }
+  /* 편집기에서 저장한 내용(Firestore site/config)이 바뀌었는지 : 이 페이지를 열 때의 버전과 비교해요 */
+  var loadedRev = 0;
+  try { var c0 = JSON.parse(localStorage.getItem("site-override-v1") || "null"); if (c0 && c0.rev) loadedRev = c0.rev; } catch (e) {}
+  function revChanged() {
+    var cfg = window.SITE_FB;
+    if (!cfg || (typeof SITE !== "undefined" && SITE.remote === false)) return Promise.resolve(false);
+    var BASE = "https://www.gstatic.com/firebasejs/" + ((typeof SITE !== "undefined" && SITE.firebaseSdk) || "13.0.0") + "/";
+    return Promise.all([import(BASE + "firebase-app.js"), import(BASE + "firebase-firestore.js")]).then(function (m) {
+      var app = m[0].getApps().length ? m[0].getApps()[0] : m[0].initializeApp(cfg);
+      return m[1].getDoc(m[1].doc(m[1].getFirestore(app), "site", "config"));
+    }).then(function (snap) {
+      var r = snap.exists() ? (snap.data().rev || 0) : 0;
+      return r !== loadedRev;
+    }).catch(function () { return false; });
+  }
+  function filesChanged() {
+    return Promise.all(files().map(function (u) {
+      return fetch(u + "?_u=" + Date.now(), { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.text().then(hash) : null; })
+        .catch(function () { return null; })
+        .then(function (h) { return [u, h]; });
+    })).then(function (rs) {
+      var changed = false;
+      rs.forEach(function (x) {
+        if (x[1] === null) return;
+        if (!(x[0] in base)) { base[x[0]] = x[1]; return; }   // 처음 본 파일은 기준으로 저장
+        if (base[x[0]] !== x[1]) changed = true;
+      });
+      return changed;
+    });
+  }
+  function check() {
+    if (shown || busy) return;
+    busy = true;
+    var isFile = location.protocol !== "file:";
+    Promise.all([isFile ? filesChanged() : false, revChanged()]).then(function (r) {
+      busy = false;
+      if (r[0] || r[1]) show();
+    }).catch(function () { busy = false; });
+  }
+  function show() {
+    if (shown) return;
+    shown = true;
+    var bar = document.createElement("div");
+    bar.className = "upd-bar";
+    bar.setAttribute("role", "status");
+    bar.innerHTML = '<span>사이트에 새로운 업데이트가 적용되었습니다. 새로고침을 해주세요.</span>' +
+      '<button type="button" class="upd-go">새로고침</button>' +
+      '<button type="button" class="upd-x" aria-label="닫기">×</button>';
+    document.body.appendChild(bar);
+    void bar.offsetWidth;
+    bar.classList.add("on");
+    /* 편집기(#admin)가 열려 있으면 편집기 화면을 안내줄 높이만큼 아래로 밀어서 버튼을 가리지 않게 해요 */
+    function fit() { document.documentElement.style.setProperty("--upd-h", bar.offsetHeight + "px"); }
+    document.body.classList.add("has-upd");
+    fit();
+    window.addEventListener("resize", fit);
+    bar.querySelector(".upd-go").addEventListener("click", function () { location.reload(); });
+    bar.querySelector(".upd-x").addEventListener("click", function () { bar.classList.remove("on"); document.body.classList.remove("has-upd"); window.removeEventListener("resize", fit); setTimeout(function () { bar.remove(); }, 400); });
+  }
+
+  window.addEventListener("load", function () { setTimeout(check, 1500); });
+  setInterval(check, EVERY);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
+  window.addEventListener("focus", check);
+})();
+</script>
 </body>
 </html>
