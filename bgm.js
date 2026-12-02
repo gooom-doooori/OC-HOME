@@ -478,6 +478,34 @@
   route();
 
   /* =====================================================
+     이 사이트가 활성화돼 있지 않으면(다른 탭 · 다른 창을 쓰는 중) BGM 을 멈춰요.
+     다시 돌아오면, 멈추기 전에 재생 중이었던 경우에만 이어서 틀어요.
+     (편집기 미리보기 화면은 편집기에 포커스가 있으니 탭이 숨겨졌을 때만 멈춰요)
+     ===================================================== */
+  let sleepWant = false;
+  function inactive() { return document.hidden || (!PREVIEW && !document.hasFocus()); }
+  function syncActive() {
+    if (inactive()) {
+      if (want || (engine && engine.playing())) {
+        sleepWant = true;
+        want = false;
+        if (engine) engine.pause();
+        setTimeout(refresh, 60);
+      }
+    } else if (sleepWant) {
+      sleepWant = false;
+      if (inAdmin) { wasWant = true; return; }   // 편집기 화면이면 사이트로 나갈 때 재생
+      want = true;
+      if (engine) engine.play();
+      wait();
+      setTimeout(refresh, 60);
+    }
+  }
+  document.addEventListener("visibilitychange", syncActive);
+  window.addEventListener("blur", syncActive);
+  window.addEventListener("focus", syncActive);
+
+  /* =====================================================
      페이지에서 쓰는 함수
      BGM.page(곡, 제목) : 플로어마스터 / Other 페이지 곡
      BGM.item(곡, 제목) : 캐릭터 프로필 · 페어 관계 화면 곡 (비우면 해제)
@@ -521,5 +549,6 @@
     else { want = true; wait(); unlockFrame(); }
   }     // 자동 재생 : 막히면 처음 누를 때 재생
   apply();
+  syncActive();
   setInterval(refresh, 250);
 })();
