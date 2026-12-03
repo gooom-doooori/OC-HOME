@@ -482,68 +482,28 @@
      다시 돌아오면, 멈추기 전에 재생 중이었던 경우에만 이어서 틀어요.
      (편집기 미리보기 화면은 편집기에 포커스가 있으니 탭이 숨겨졌을 때만 멈춰요)
      ===================================================== */
-// BGM 페이드아웃
-function fadeOut(duration, callback) {
-  if (!engine) {
-    if (callback) callback();
-    return;
-  }
-
-  const target = engine;
-  const startVol = vol;
-  const startTime = Date.now();
-
-  function step() {
-    const progress = Math.min(1, (Date.now() - startTime) / duration);
-
-    target.vol(startVol * (1 - progress));
-
-    if (progress < 1) {
-      requestAnimationFrame(step);
-    } else {
-      target.pause();
-      target.vol(startVol);
-      if (callback) callback();
+  let sleepWant = false;
+  function inactive() { return document.hidden || (!PREVIEW && !document.hasFocus()); }
+  function syncActive() {
+    if (inactive()) {
+      if (want || (engine && engine.playing())) {
+        sleepWant = true;
+        want = false;
+        if (engine) engine.pause();
+        setTimeout(refresh, 60);
+      }
+    } else if (sleepWant) {
+      sleepWant = false;
+      if (inAdmin) { wasWant = true; return; }   // 편집기 화면이면 사이트로 나갈 때 재생
+      want = true;
+      if (engine) engine.play();
+      wait();
+      setTimeout(refresh, 60);
     }
   }
-
-  step();
-}
-   
-  let sleepWant = false;
-   
-   function inactive() {
-     return document.hidden || (!PREVIEW && !document.hasFocus());
-   }
-   
-   function syncActive() {
-     if (inactive()) {
-       if (want || (engine && engine.playing())) {
-         sleepWant = true;
-         want = false;
-   
-         fadeOut(1200, function () {
-           setTimeout(refresh, 60);
-         });
-       }
-     } else if (sleepWant) {
-       sleepWant = false;
-   
-       if (inAdmin) {
-         wasWant = true;
-         return;
-       }
-   
-       want = true;
-       if (engine) engine.play();
-       wait();
-       setTimeout(refresh, 60);
-     }
-   }
-   
-   document.addEventListener("visibilitychange", syncActive);
-   window.addEventListener("blur", syncActive);
-   window.addEventListener("focus", syncActive);
+  document.addEventListener("visibilitychange", syncActive);
+  window.addEventListener("blur", syncActive);
+  window.addEventListener("focus", syncActive);
 
   /* =====================================================
      페이지에서 쓰는 함수
