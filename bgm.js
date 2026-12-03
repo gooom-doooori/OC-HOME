@@ -484,16 +484,42 @@
      ===================================================== */
   let sleepWant = false;
   function inactive() { return document.hidden || (!PREVIEW && !document.hasFocus()); }
+  /* 페이드아웃 : 음량을 서서히 줄인 뒤 멈추고, 음량은 원래대로 돌려놔요 */
+  const FADE_MS = 1200;                 // ★ 페이드아웃 시간 (ms). 숫자를 키우면 더 천천히 꺼져요
+  let fadeTimer = 0;
+  function cancelFade() {
+    if (!fadeTimer) return;
+    clearInterval(fadeTimer);
+    fadeTimer = 0;
+    if (engine) engine.vol(vol);
+  }
+  function fadeOutPause(eng) {
+    cancelFade();
+    if (!eng.playing()) { eng.pause(); return; }
+    const from = vol, t0 = Date.now();
+    fadeTimer = setInterval(function () {
+      const p = Math.min(1, (Date.now() - t0) / FADE_MS);
+      eng.vol(from * (1 - p) * (1 - p));              // 끝으로 갈수록 부드럽게 작아져요
+      if (p >= 1) {
+        clearInterval(fadeTimer);
+        fadeTimer = 0;
+        eng.pause();
+        eng.vol(vol);                                  // 다음 재생을 위해 음량 복구
+        refresh();
+      }
+    }, 40);
+  }
   function syncActive() {
     if (inactive()) {
       if (want || (engine && engine.playing())) {
         sleepWant = true;
         want = false;
-        if (engine) engine.pause();
+        if (engine) fadeOutPause(engine);
         setTimeout(refresh, 60);
       }
     } else if (sleepWant) {
       sleepWant = false;
+      cancelFade();                                    // 페이드 도중에 돌아오면 음량을 되돌리고 계속 재생
       if (inAdmin) { wasWant = true; return; }   // 편집기 화면이면 사이트로 나갈 때 재생
       want = true;
       if (engine) engine.play();
