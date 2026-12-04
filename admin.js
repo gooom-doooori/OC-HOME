@@ -1919,15 +1919,15 @@
   /* ---------- 관리자 : 회원 관리 탭 ---------- */
   function renderMembers(panel) {
     panel.appendChild(h('h2', { text: '회원 관리' }));
-    panel.appendChild(h('p', { class: 'oha-note', text: '가입을 신청한 회원이에요. "승인"을 체크하고 담당 캐릭터를 (여러 개 가능) 고른 뒤 저장하면, 그 회원이 로그인했을 때 [편집] 버튼이 생겨요.' }));
-    panel.appendChild(h('p', { class: 'oha-note', text: '※ 캐릭터는 번호로 연결돼요. 캐릭터 순서를 바꾸거나 지우면 여기서 담당 캐릭터를 다시 확인해 주세요.' }));
+    panel.appendChild(h('p', { class: 'oha-note', text: '가입신청 목록' }));
+    panel.appendChild(h('p', { class: 'oha-note', text: '※ 캐릭터는 번호로 연결됨. 캐릭터 변경 및 삭제 시 재확인 요망.' }));
     var list = h('div', null, [h('p', { text: '불러오는 중…' })]);
     panel.appendChild(list);
     fb().then(function (c) {
       var q = c.fs.query(c.fs.collection(c.db, 'members'), c.fs.orderBy('createdAt', 'desc'), c.fs.limit(200));
       return c.fs.getDocs(q).then(function (snap) {
         list.innerHTML = '';
-        if (snap.empty) { list.appendChild(h('p', { text: '아직 가입 신청이 없어요.' })); return; }
+        if (snap.empty) { list.appendChild(h('p', { text: '신청 내역 없음' })); return; }
         var rows = [], used = {};
         snap.forEach(function (d) { rows.push(d); refsOf(d.data()).forEach(function (r) { used[r] = (used[r] || 0) + 1; }); });
         rows.forEach(function (d) {
@@ -1969,21 +1969,21 @@
           sv.onclick = function () {
             var refs = checked();
             c.fs.updateDoc(c.fs.doc(c.db, 'members', d.id), { approved: ap.checked, charRefs: refs })
-              .then(function () { toast('저장했어요.'); v.charRefs = refs; cur = refs; })
-              .catch(function (e) { toast('저장하지 못했어요: ' + (e.message || e), true); });
+              .then(function () { toast('저장 완료'); v.charRefs = refs; cur = refs; })
+              .catch(function (e) { toast('저장 실패: ' + (e.message || e), true); });
           };
           rs.onclick = function () {
             var refs = cur.slice();
-            if (!refs.length) return toast('담당 캐릭터가 없어요.', true);
-            if (!confirm(refs.join(', ') + ' 캐릭터에 회원이 수정해 둔 내용을 모두 지울까요? (사이트에는 원래 내용이 나와요)')) return;
+            if (!refs.length) return toast('담당 캐릭터 없음', true);
+            if (!confirm(refs.join(', ') + ' 캐릭터에 회원이 수정해 둔 내용을 모두 지우시겠습니까?')) return;
             Promise.all(refs.map(function (r) { return c.fs.deleteDoc(c.fs.doc(c.db, 'charEdits', r)); }))
-              .then(function () { toast('지웠어요.'); })
-              .catch(function (e) { toast('지우지 못했어요: ' + (e.message || e), true); });
+              .then(function () { toast('완료'); })
+              .catch(function (e) { toast('실패: ' + (e.message || e), true); });
           };
           rm.onclick = function () {
-            if (!confirm('이 회원 정보를 지울까요? (로그인 계정 자체는 Firebase 콘솔 → Authentication 에서 지울 수 있어요. 계정이 남아 있으면 다시 로그인할 때 새 신청으로 올라와요.)')) return;
-            c.fs.deleteDoc(c.fs.doc(c.db, 'members', d.id)).then(function () { card.remove(); toast('지웠어요.'); })
-              .catch(function (e) { toast('지우지 못했어요: ' + (e.message || e), true); });
+            if (!confirm('이 회원 정보를 지우시겠습니까?')) return;
+            c.fs.deleteDoc(c.fs.doc(c.db, 'members', d.id)).then(function () { card.remove(); toast('완료'); })
+              .catch(function (e) { toast('실패: ' + (e.message || e), true); });
           };
           card.appendChild(h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px' }, [sv, rs, rm]));
           list.appendChild(card);
@@ -1991,7 +1991,7 @@
       });
     }).catch(function (e) {
       list.innerHTML = '';
-      list.appendChild(h('p', { text: '불러오지 못했어요: ' + (e.message || e) + ' (보안 규칙을 새 내용으로 게시했는지 확인해 주세요)' }));
+      list.appendChild(h('p', { text: '로드 실패: ' + (e.message || e) + ' 보안규칙 확인 요망' }));
     });
   }
 
@@ -2034,9 +2034,9 @@
 
   function saveMember() {
     var ms = st.mState;
-    if (!st.user || !ms || ms.status !== 'ok') return toast('로그인 상태를 확인해 주세요.', true);
+    if (!st.user || !ms || ms.status !== 'ok') return toast('로그인 상태 확인', true);
     var ref = ms.cur, json = JSON.stringify(mcur(ms).target);
-    if (json.length > 190000) return toast('내용이 너무 커요. 이미지는 주소로 넣어 주세요.', true);
+    if (json.length > 190000) return toast('사이즈 초과', true);
     var btn = $('#oha-save'); btn.disabled = true; btn.textContent = '저장 중…';
     fb().then(function (c) {
       var rev = Date.now();
@@ -2048,9 +2048,9 @@
           localStorage.setItem('site-member-v1', JSON.stringify(cc));
         } catch (e) {}
         st.dirty = false; var d = $('#oha-dirty'); if (d) d.hidden = true;
-        toast('저장했어요! 사이트를 새로고침하면 반영돼요.');
+        toast('저장 완료');
       });
-    }).catch(function (e) { btn.disabled = false; toast('저장하지 못했어요: ' + (e.message || e), true); })
+    }).catch(function (e) { btn.disabled = false; toast('저장 실패: ' + (e.message || e), true); })
       .then(function () { btn.textContent = '저장'; });
   }
 
@@ -2061,7 +2061,7 @@
     top.appendChild(h('h1', { text: '내 캐릭터 편집' }));
     var back = h('button', { class: 'oha-btn', type: 'button', text: '← 사이트로' });
     back.onclick = function () {
-      if (st.dirty && !confirm('저장하지 않은 변경이 있어요. 나갈까요?')) return;
+      if (st.dirty && !confirm('저장하지 않은 변경이 있습니다.')) return;
       location.hash = '#' + ((ok && ROUTE_OF[mcur(ms).list]) || 'character');
     };
     top.appendChild(back);
@@ -2071,7 +2071,7 @@
         ms.refs.map(function (r) { return h('option', { value: r, text: charLabel(r) }); }));
       pick.value = ms.cur;
       pick.onchange = function () {
-        if (st.dirty) { toast('먼저 저장해 주세요. (저장하지 않은 변경이 있어요)', true); pick.value = ms.cur; return; }
+        if (st.dirty) { toast('저장하지 않은 변경이 있습니다.', true); pick.value = ms.cur; return; }
         ms.cur = pick.value;
         try { sessionStorage.setItem('member-ref', ms.cur); } catch (e) {}
         st.pvRoute = ROUTE_OF[parseRef(ms.cur).list];
@@ -2106,16 +2106,16 @@
     sync(); setTimeout(sync, 0); setTimeout(sync, 300);
 
     function msg(title, text) { root.appendChild(h('div', { class: 'oha-login' }, [h('h2', { text: title }), h('p', { text: text })])); }
-    if (!window.SITE_FB) msg('Firebase 설정이 없어요', '관리자가 설치 화면(#setup)에서 Firebase 를 먼저 연결해야 해요.');
-    else if (!st.authReady) msg('불러오는 중…', '잠시만 기다려 주세요.');
-    else if (!st.user) msg('로그인이 필요해요', '사이트 오른쪽 위의 LOGIN 으로 로그인한 뒤 [편집] 버튼을 눌러 주세요.');
-    else if (!ms || ms.uid !== st.user.uid) { loadMember(st.user); msg('불러오는 중…', '회원 정보를 확인하고 있어요.'); }
-    else if (ms.status === 'loading') msg('불러오는 중…', '회원 정보를 확인하고 있어요.');
-    else if (ms.status === 'none') msg('회원 정보가 없어요', '이 계정은 회원 신청 정보가 없어요. 사이트에서 다시 로그인해 보세요.');
-    else if (ms.status === 'pending') msg('승인 대기 중이에요', '관리자가 승인하면 캐릭터를 편집할 수 있어요.');
-    else if (ms.status === 'unassigned') msg('캐릭터 배정 대기 중이에요', '관리자가 담당 캐릭터를 정해 주면 편집할 수 있어요.');
-    else if (ms.status === 'missing') msg('배정된 캐릭터를 찾을 수 없어요', '관리자에게 담당 캐릭터를 다시 확인해 달라고 알려 주세요.');
-    else if (ms.status === 'error') msg('불러오지 못했어요', ms.err || '');
+    if (!window.SITE_FB) msg('Firebase 설정 없음', '설치 화면(#setup)에서 Firebase 연결 필요');
+    else if (!st.authReady) msg('불러오는 중...', '로딩 중...');
+    else if (!st.user) msg('로그인 필요', '로그인 후 편집');
+    else if (!ms || ms.uid !== st.user.uid) { loadMember(st.user); msg('로딩 중…', '회원 정보 확인 중'); }
+    else if (ms.status === 'loading') msg('로딩 중…', '회원 정보 확인 중');
+    else if (ms.status === 'none') msg('존재하지 않는 회원.', '회원 신청 내역 없음.');
+    else if (ms.status === 'pending') msg('승인 대기 중', '관리자 승인 대기');
+    else if (ms.status === 'unassigned') msg('캐릭터 배정 대기', '캐릭터 배정 후 편집 가능');
+    else if (ms.status === 'missing') msg('배정된 캐릭터 불명', '관리자 연락 요망');
+    else if (ms.status === 'error') msg('로드 실패', ms.err || '');
     else {
       root.classList.add('is-editor');
       var target = mcur(ms).target, listKey = mcur(ms).list;
@@ -2123,7 +2123,7 @@
         ed.appendChild(snipBar(function () { return lastField; }, true));
         var panel = h('div', { class: 'oha-panel' });
         panel.appendChild(h('h2', { text: (plainTxt(target.name) || '내 캐릭터') + ' 편집' }));
-        panel.appendChild(h('p', { class: 'oha-note', text: '내용을 고친 뒤 오른쪽 위 [저장]을 눌러 주세요. 저장하면 사이트에 반영돼요.' + (ms.refs.length > 1 ? ' (캐릭터는 위쪽 목록에서 바꿀 수 있어요)' : '') }));
+        panel.appendChild(h('p', { class: 'oha-note', text: '편집 후 저장' + (ms.refs.length > 1 ? '' : '') }));
         panel.appendChild(objectEd(target, listKey));
         ed.appendChild(h('div', { class: 'oha-main', style: 'grid-template-columns:1fr' }, [panel]));
       };
@@ -2144,7 +2144,7 @@
     top.appendChild(h('h1', { text: '사이트 편집기' }));
     var close = h('button', { class: 'oha-btn', type: 'button', text: '← 사이트로' });
     close.onclick = function () {
-      if (st.dirty && !confirm('저장하지 않은 변경이 있어요. 나갈까요?')) return;
+      if (st.dirty && !confirm('저장하지 않은 변경이 있습니다.')) return;
       location.hash = '#';
     };
     top.appendChild(close);
