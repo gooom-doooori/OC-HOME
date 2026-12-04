@@ -460,6 +460,13 @@
     box.id = "mbBox";
     document.body.appendChild(box);
 
+    /* 편집기 미리보기 안에서는 로그인돼 있어도 로그아웃된 모습(LOGIN 버튼)만 보여주고, 눌러도 아무 일도 안 일어나요 */
+    if (window.parent !== window && /[?&]preview=1/.test(location.search)) {
+      box.innerHTML = '<button type="button" class="mb-btn" tabindex="-1">LOGIN</button>';
+      box.style.pointerEvents = "none";
+      return;
+    }
+
     var user = null, info = null, ready = false, menuOpen = false;
     function paint() {
       if (!ready) { box.innerHTML = ""; return; }
