@@ -4480,8 +4480,7 @@ body.has-upd #oha { top: var(--upd-h, 44px); }
 .mb-menu {
   position: absolute;
   top: calc(100% + 8px);
-  left: 0;
-  right: 10px;
+  right: 0;
   min-width: 190px;
   display: flex;
   flex-direction: column;
