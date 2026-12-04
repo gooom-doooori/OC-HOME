@@ -4395,9 +4395,8 @@ body.has-upd #oha { top: var(--upd-h, 44px); }
   border-radius: 999px;
   background: transparent;
   color: var(--deco);
-  font-family: 'Sukmyung';
-  font-size: 13px;
-  letter-spacing: 2px;
+  font-family: var(--font-menu), Impact, 'Arial Narrow', sans-serif;
+  font-size: 10px;
   cursor: pointer;
   transition: background-color .25s, color .25s, transform .25s;
 }
