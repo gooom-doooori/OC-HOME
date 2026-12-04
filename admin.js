@@ -29,7 +29,7 @@
     titleTag: '타이틀 위 작은 글자', titleFrame: '타이틀 꺾쇠 테두리', info: '왼쪽 아래 소개', show: '보이기',
     heading: '큰 제목',
     bgmPlayer: 'BGM 플레이어', autoplay: '자동 재생', volume: '음량',
-    bgm: '테마곡', bgmTitle: '곡 제목',
+    bgm: '테마곡', bgmTitle: '곡 제목', favicon: '파비콘 이미지',
     label: '라벨', imageTint: '대표색 입히기', tintStrength: '색 진하기(0~1)', idNotice: '학생증 뒷면 안내',
     idIssued: '발급일', idValid: '유효기간', ticketTerms: '티켓 약관', tabs: '탭 이름', galleryEmpty: '갤러리 비었을 때 글',
     relationEmpty: '관계 비었을 때 글', panelStrength: '상세 배경 진하기(0~1)', sdShow: 'SD 보이는 때',
@@ -72,7 +72,7 @@
   var LONG_KEYS = { text: 1, desc: 1, intro: 1, about: 1, story: 1, review: 1, idNotice: 1, backNotice: 1, code: 1, message: 1, note: 1, stFreeDesc: 1 };
   /* 이미지 칸 : [올리기] 버튼이 붙어요 */
   var IMAGE_KEYS = { image: 1, frontImage: 1, sd: 1, tile: 1, fullBody: 1, outfits: 1, icon: 1, customFront: 1, customBack: 1, pairImage: 1, titleImage: 1,
-                     wantedPaper: 1, ownerImage: 1, bgm: 1};
+                     wantedPaper: 1, ownerImage: 1, bgm: 1, favicon: 1};
   /* 색 칸 : 색 선택기가 붙어요 */
   var COLOR_KEYS = { themeColor: 1, color: 1, subColor: 1, textColor: 1, overlayColor: 1, fadeColor: 1, gridColor: 1 };
   /* 체크 칸 옆에 붙는 글자 (없으면 "사용") */
@@ -127,7 +127,8 @@
     customBack: '커스텀 뒷면 이미지',
     customRatio: '가로 / 세로 (예: 2 / 3)',
     bgm: '음악 파일 · 유튜브 링크',
-    bgmTitle: ''
+    bgmTitle: '',
+    favicon: '이 캐릭터를 볼 때 브라우저 탭에 표시될 아이콘 (정사각형 png 권장)'
   };
   var PH = {
     'tags.tags': '# 없이 작성', 'likes.likes': '', 'dislikes.dislikes': '',
@@ -216,7 +217,7 @@
     type: 'id', color: '', subColor: '', textColor: '', cardTitle: '', cardSub: '', image: '', pairImage: '', sd: '', sdSize: '',
     tile: '', tilePosition: 'center 30%', fullBody: '', outfits: [], name: '', realName: '', realName: '', useRealName: false, realNameEn: '', nameEn: '', faction: '', spoiler: false, intro: '', tags: [],
     number: '', seat: { gate: '', row: '', seat: '' }, profile: [], quote: '', story: '', gallery: [], relations: [],
-    customFront: '', customBack: '', customRatio: '', customRadius: 12, bgm: '', bgmTitle: ''
+    customFront: '', customBack: '', customRatio: '', customRadius: 12, bgm: '', bgmTitle: '', favicon: ''
   };
   CARD_DEFAULTS.stats = { stUse: false, stBody: 10, stIntel: 10, stSpeech: 10, stMind: 10, stTrust: 10, stFreeName: '', stFreeValue: 10, stFreeDesc: '' };
   var OWNER_DEFAULTS = {
@@ -268,7 +269,7 @@
   var CARD_SECTIONS = [
     { t: '기본 정보', tag: '공통', rows: [['name', 'nameEn'], ['realName', 'realNameEn', 'useRealName'], 'faction', 'spoiler', 'intro', 'tags'] },
     { t: '카드 외형', tag: '공통', rows: ['type', ['color', 'subColor', 'textColor'], ['cardTitle', 'cardSub'], 'number'] },
-    { t: '이미지', tag: '공통', rows: [['image', 'pairImage'], ['tile', 'tilePosition'], 'fullBody', 'outfits', ['sd', 'sdSize']] },
+    { t: '이미지', tag: '공통', rows: [['image', 'pairImage'], ['tile', 'tilePosition'], 'fullBody', 'outfits', ['sd', 'sdSize'], 'favicon'] },
     { t: '상세 프로필', tag: '공통', rows: ['profile', 'quote', 'story'] },
     { t: '갤러리 · 관계', tag: '공통', rows: ['gallery', 'relations'] },
     { t: '스테이터스', tag: '선택', rows: ['stats'] },
@@ -643,7 +644,8 @@
     if (file.size > 10 * 1024 * 1024) return Promise.reject(new Error('파일이 10MB 보다 커요.'));
     return fb().then(function (c) {
       var name = Date.now() + '-' + file.name.replace(/[^\w.\-]/g, '_');
-      var r = c.store.ref(c.sg, 'uploads/' + name);
+      var dir = (st.view === 'member' && st.user) ? 'member-uploads/' + st.user.uid + '/' : 'uploads/';
+      var r = c.store.ref(c.sg, dir + name);
       return c.store.uploadBytes(r, file, { contentType: file.type, cacheControl: 'public, max-age=31536000, immutable' }).then(function () {
         return c.store.getDownloadURL(r);
       });
@@ -658,7 +660,7 @@
     if (cfg.storageBucket && m[1] !== cfg.storageBucket) return '';
     var p;
     try { p = decodeURIComponent(m[2]); } catch (e) { return ''; }
-    return /^uploads\/[^\/]+$/.test(p) ? p : '';
+    return /^(uploads\/[^\/]+|member-uploads\/[^\/]+\/[^\/]+)$/.test(p) ? p : '';
   }
   /* 같은 주소를 다른 칸에서도 쓰고 있는지 세기 */
   function countUses(url) {
@@ -1749,13 +1751,14 @@
       [].forEach.call(nav.children, function (b) { b.classList.toggle('is-on', b.dataset.k === st.tab); });
       panel.innerHTML = '';
       if (st.tab === '__gb') return renderGuestbook(panel);
+      if (st.tab === '__mem') return renderMembers(panel);
       panel.appendChild(h('h2', { text: TAB_NAME[st.tab] || st.tab }));
       var v = st.draft[st.tab];
       var ed = valueEd(v, function (nv) { st.draft[st.tab] = nv; }, st.tab, '');
       panel.appendChild(ed);
     }
-    keys.concat(['__gb']).forEach(function (k) {
-      var b = h('button', { type: 'button', text: k === '__gb' ? '방명록 관리' : (TAB_NAME[k] || k) });
+    keys.concat(['__gb', '__mem']).forEach(function (k) {
+      var b = h('button', { type: 'button', text: k === '__gb' ? '방명록 관리' : k === '__mem' ? '회원 관리' : (TAB_NAME[k] || k) });
       b.dataset.k = k; b.onclick = function () {
         st.tab = k; show();
         if (st.preview) setRoute(TAB_ROUTE[k] || '');
@@ -1839,9 +1842,304 @@
       }).catch(function (e) { toast('되돌리지 못했어요: ' + (e.message || e), true); });
   }
 
+  function initDraft() {
+        st.draft = clone(S);
+        if (st.draft.owner && !Array.isArray(st.draft.owner)) st.draft.owner = [st.draft.owner];
+        if (st.draft.background) {
+          [['frontImage', ''], ['frontPosition', 'center'], ['frontWidth', ''], ['frontOpacity', 1]].forEach(function (d) {
+            if (!(d[0] in st.draft.background)) st.draft.background[d[0]] = d[1];
+          });
+        }
+        ['characters', 'floormasters', 'others'].forEach(function (k) {
+          (st.draft[k] || []).forEach(function (c) {
+            if (!c || 'faction' in c) return;
+            var keep = {};
+            Object.keys(c).forEach(function (x) { keep[x] = c[x]; delete c[x]; });
+            Object.keys(keep).forEach(function (x) { c[x] = keep[x]; if (x === 'nameEn') c.faction = ''; });
+            if (!('faction' in c)) c.faction = '';
+          });
+        });
+        /* 전신 일러스트 칸: 예전 캐릭터에도 기본으로 보이게 */
+        ['characters', 'floormasters'].forEach(function (k) {
+          (st.draft[k] || []).forEach(function (c) {
+            if (!c || ('fullBody' in c)) return;
+            var keep = {}, done = false;
+            Object.keys(c).forEach(function (x) { keep[x] = c[x]; delete c[x]; });
+            var anchor = 'tilePosition' in keep ? 'tilePosition' : ('tile' in keep ? 'tile' : ('sd' in keep ? 'sd' : ''));
+            function put() {
+              if (done) return; done = true;
+              c.fullBody = 'fullBody' in keep ? keep.fullBody : '';
+            }
+            Object.keys(keep).forEach(function (x) {
+              if (x === 'fullBody' || x === 'portraits') return;
+              c[x] = keep[x];
+              if (x === anchor) put();
+            });
+            put();
+          });
+        });
+        ensureDefaults(st.draft);
+        Object.keys(SKIP).forEach(function (k) { delete st.draft[k]; });
+  }
+
+  /* ==========================================================
+     회원 기능 (아이디 · 비밀번호)
+     - 관리자 : "회원 관리" 탭에서 승인 · 담당 캐릭터 배정 (한 회원에게 여러 캐릭터 가능)
+     - 회원   : #member 에서 담당 캐릭터만 편집 → Firestore charEdits/{캐릭터 번호} 에 저장
+     ========================================================== */
+  var MEMBER_DOMAIN = '@member.ochome.app';
+  var ROUTE_OF = { characters: 'character', floormasters: 'floormaster', others: 'other' };
+  function parseRef(ref) {
+    var m = /^([FO]?)(\d+)$/i.exec(String(ref || '')); if (!m) return null;
+    var p = m[1].toUpperCase();
+    return { list: p === 'F' ? 'floormasters' : p === 'O' ? 'others' : 'characters', idx: +m[2] - 1 };
+  }
+  function plainTxt(s) { return String(s == null ? '' : s).replace(/<[^>]*>/g, ''); }
+  function memberId(u) {
+    var e = (u && u.email) || '';
+    return e.slice(-MEMBER_DOMAIN.length) === MEMBER_DOMAIN ? e.slice(0, -MEMBER_DOMAIN.length) : '';
+  }
+  /* 회원 정보에서 담당 캐릭터 목록 (예전 형식 charRef 도 읽어요) */
+  function refsOf(info) {
+    if (info && Array.isArray(info.charRefs)) return info.charRefs.filter(Boolean).map(String);
+    return info && info.charRef ? [String(info.charRef)] : [];
+  }
+  function charLabel(ref) {
+    var t = parseRef(ref), c = t && st.draft && st.draft[t.list] && st.draft[t.list][t.idx];
+    return ref + ' · ' + (c ? (plainTxt(c.name) || '(이름 없음)') : '(없는 캐릭터)');
+  }
+  function allRefs() {
+    var o = [];
+    chars().forEach(function (c, i) { o.push(String(i + 1)); });
+    floors().forEach(function (c, i) { o.push('F' + (i + 1)); });
+    others().forEach(function (c, i) { o.push('O' + (i + 1)); });
+    return o;
+  }
+
+  /* ---------- 관리자 : 회원 관리 탭 ---------- */
+  function renderMembers(panel) {
+    panel.appendChild(h('h2', { text: '회원 관리' }));
+    panel.appendChild(h('p', { class: 'oha-note', text: '가입을 신청한 회원이에요. "승인"을 체크하고 담당 캐릭터를 (여러 개 가능) 고른 뒤 저장하면, 그 회원이 로그인했을 때 [편집] 버튼이 생겨요.' }));
+    panel.appendChild(h('p', { class: 'oha-note', text: '※ 캐릭터는 번호로 연결돼요. 캐릭터 순서를 바꾸거나 지우면 여기서 담당 캐릭터를 다시 확인해 주세요.' }));
+    var list = h('div', null, [h('p', { text: '불러오는 중…' })]);
+    panel.appendChild(list);
+    fb().then(function (c) {
+      var q = c.fs.query(c.fs.collection(c.db, 'members'), c.fs.orderBy('createdAt', 'desc'), c.fs.limit(200));
+      return c.fs.getDocs(q).then(function (snap) {
+        list.innerHTML = '';
+        if (snap.empty) { list.appendChild(h('p', { text: '아직 가입 신청이 없어요.' })); return; }
+        var rows = [], used = {};
+        snap.forEach(function (d) { rows.push(d); refsOf(d.data()).forEach(function (r) { used[r] = (used[r] || 0) + 1; }); });
+        rows.forEach(function (d) {
+          var v = d.data(), cur = refsOf(v);
+          var when = v.createdAt && v.createdAt.toDate ? v.createdAt.toDate().toLocaleString('ko-KR') : '';
+          var card = h('div', { class: 'oha-gb' + (v.approved ? '' : ' is-secret') });
+          card.appendChild(h('div', null, [h('b', { text: v.loginId || '(아이디 없음)' }),
+            v.approved ? null : h('span', { class: 'oha-tag', text: '승인 대기' }),
+            h('small', { text: '  ' + when })]));
+          var ap = h('input', { type: 'checkbox' }); ap.checked = !!v.approved;
+          card.appendChild(h('div', { style: 'margin:8px 0' }, [h('label', null, [ap, ' 승인'])]));
+
+          /* 담당 캐릭터 : 체크박스 목록 (여러 개 선택 가능) */
+          var known = allRefs();
+          var opts = known.slice();
+          cur.forEach(function (r) { if (opts.indexOf(r) < 0) opts.push(r); });   // 없어진 캐릭터도 보이게
+          var boxes = [];
+          var body = h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px 16px;padding:4px 0' });
+          opts.forEach(function (r) {
+            var cb = h('input', { type: 'checkbox' }); cb.checked = cur.indexOf(r) > -1; cb.value = r;
+            boxes.push(cb);
+            body.appendChild(h('label', { style: 'white-space:nowrap' }, [cb, ' ' + (known.indexOf(r) < 0 ? r + ' (없는 캐릭터)' : charLabel(r))]));
+          });
+          var sum = h('span', { text: '담당 캐릭터 (' + cur.length + ')' });
+          boxes.forEach(function (cb) {
+            cb.onchange = function () { sum.textContent = '담당 캐릭터 (' + boxes.filter(function (b) { return b.checked; }).length + ')'; };
+          });
+          var det = h('details', { class: 'oha-box' }, [h('summary', null, [sum]), body]);
+          if (cur.length) det.open = true;
+          card.appendChild(det);
+
+          var dups = cur.filter(function (r) { return used[r] > 1; });
+          if (dups.length) card.appendChild(h('p', { class: 'oha-note', style: 'color:#b3261e', text: '⚠ 다른 회원에게도 배정된 캐릭터가 있어요: ' + dups.join(', ') }));
+
+          var sv = h('button', { class: 'oha-btn', type: 'button', text: '저장' });
+          var rs = h('button', { class: 'oha-btn', type: 'button', text: '회원이 수정한 내용 지우기' });
+          var rm = h('button', { class: 'oha-btn is-bad', type: 'button', text: '회원 삭제' });
+          function checked() { return boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; }); }
+          sv.onclick = function () {
+            var refs = checked();
+            c.fs.updateDoc(c.fs.doc(c.db, 'members', d.id), { approved: ap.checked, charRefs: refs })
+              .then(function () { toast('저장했어요.'); v.charRefs = refs; cur = refs; })
+              .catch(function (e) { toast('저장하지 못했어요: ' + (e.message || e), true); });
+          };
+          rs.onclick = function () {
+            var refs = cur.slice();
+            if (!refs.length) return toast('담당 캐릭터가 없어요.', true);
+            if (!confirm(refs.join(', ') + ' 캐릭터에 회원이 수정해 둔 내용을 모두 지울까요? (사이트에는 원래 내용이 나와요)')) return;
+            Promise.all(refs.map(function (r) { return c.fs.deleteDoc(c.fs.doc(c.db, 'charEdits', r)); }))
+              .then(function () { toast('지웠어요.'); })
+              .catch(function (e) { toast('지우지 못했어요: ' + (e.message || e), true); });
+          };
+          rm.onclick = function () {
+            if (!confirm('이 회원 정보를 지울까요? (로그인 계정 자체는 Firebase 콘솔 → Authentication 에서 지울 수 있어요. 계정이 남아 있으면 다시 로그인할 때 새 신청으로 올라와요.)')) return;
+            c.fs.deleteDoc(c.fs.doc(c.db, 'members', d.id)).then(function () { card.remove(); toast('지웠어요.'); })
+              .catch(function (e) { toast('지우지 못했어요: ' + (e.message || e), true); });
+          };
+          card.appendChild(h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px' }, [sv, rs, rm]));
+          list.appendChild(card);
+        });
+      });
+    }).catch(function (e) {
+      list.innerHTML = '';
+      list.appendChild(h('p', { text: '불러오지 못했어요: ' + (e.message || e) + ' (보안 규칙을 새 내용으로 게시했는지 확인해 주세요)' }));
+    });
+  }
+
+  /* ---------- 회원 : 내 캐릭터 편집 (#member) ---------- */
+  function mcur(ms) {
+    var t = parseRef(ms.cur);
+    return { list: t.list, idx: t.idx, target: st.draft[t.list][t.idx] };
+  }
+  function loadMember(u) {
+    var ms = st.mState = { uid: u.uid, status: 'loading' };
+    st.draft = null; st.dirty = false;
+    fb().then(function (c) {
+      return c.fs.getDoc(c.fs.doc(c.db, 'members', u.uid)).then(function (snap) {
+        if (!snap.exists()) { ms.status = 'none'; return; }
+        var info = snap.data(); ms.info = info;
+        if (!info.approved) { ms.status = 'pending'; return; }
+        var refs = refsOf(info).filter(function (r) { return parseRef(r); });
+        if (!refs.length) { ms.status = 'unassigned'; return; }
+        initDraft();
+        var valid = refs.filter(function (r) { var t = parseRef(r); return st.draft[t.list] && st.draft[t.list][t.idx]; });
+        if (!valid.length) { ms.status = 'missing'; return; }
+        return Promise.all(valid.map(function (r) {
+          return c.fs.getDoc(c.fs.doc(c.db, 'charEdits', r)).then(function (es) {
+            if (!es.exists()) return;
+            var t = parseRef(r), cur = st.draft[t.list][t.idx];
+            try { var d = JSON.parse(es.data().json); Object.keys(d).forEach(function (k) { cur[k] = d[k]; }); } catch (e) {}
+          });
+        })).then(function () {
+          ensureDefaults(st.draft);
+          ms.refs = valid;
+          var want = ''; try { want = sessionStorage.getItem('member-ref') || ''; } catch (e) {}
+          ms.cur = valid.indexOf(want) > -1 ? want : valid[0];
+          st.pvRoute = ROUTE_OF[parseRef(ms.cur).list];
+          ms.status = 'ok';
+        });
+      });
+    }).catch(function (e) { ms.status = 'error'; ms.err = e.message || String(e); })
+      .then(function () { if (st.view === 'member') draw(); });
+  }
+
+  function saveMember() {
+    var ms = st.mState;
+    if (!st.user || !ms || ms.status !== 'ok') return toast('로그인 상태를 확인해 주세요.', true);
+    var ref = ms.cur, json = JSON.stringify(mcur(ms).target);
+    if (json.length > 190000) return toast('내용이 너무 커요. 이미지는 주소로 넣어 주세요.', true);
+    var btn = $('#oha-save'); btn.disabled = true; btn.textContent = '저장 중…';
+    fb().then(function (c) {
+      var rev = Date.now();
+      return c.fs.setDoc(c.fs.doc(c.db, 'charEdits', ref), { json: json, rev: rev, by: (ms.info && ms.info.loginId) || '' }).then(function () {
+        try {   /* 내 화면에서도 바로 반영되도록 캐시를 같이 갱신해요 */
+          var cc = JSON.parse(localStorage.getItem('site-member-v1') || 'null') || { sig: '', edits: {} };
+          cc.edits[ref] = { rev: rev, data: JSON.parse(json) };
+          cc.sig = Object.keys(cc.edits).sort().map(function (k) { return k + ':' + (cc.edits[k].rev || 0); }).join('|');
+          localStorage.setItem('site-member-v1', JSON.stringify(cc));
+        } catch (e) {}
+        st.dirty = false; var d = $('#oha-dirty'); if (d) d.hidden = true;
+        toast('저장했어요! 사이트를 새로고침하면 반영돼요.');
+      });
+    }).catch(function (e) { btn.disabled = false; toast('저장하지 못했어요: ' + (e.message || e), true); })
+      .then(function () { btn.textContent = '저장'; });
+  }
+
+  function drawMember(root) {
+    var ms = st.mState;
+    var ok = !!(st.user && ms && ms.uid === st.user.uid && ms.status === 'ok');
+    var top = h('div', { class: 'oha-top' });
+    top.appendChild(h('h1', { text: '내 캐릭터 편집' }));
+    var back = h('button', { class: 'oha-btn', type: 'button', text: '← 사이트로' });
+    back.onclick = function () {
+      if (st.dirty && !confirm('저장하지 않은 변경이 있어요. 나갈까요?')) return;
+      location.hash = '#' + ((ok && ROUTE_OF[mcur(ms).list]) || 'character');
+    };
+    top.appendChild(back);
+    /* 담당 캐릭터가 여러 명이면 여기서 골라요 */
+    if (ok && ms.refs.length > 1) {
+      var pick = h('select', { class: 'oha-in', style: 'width:auto;max-width:260px', title: '편집할 캐릭터' },
+        ms.refs.map(function (r) { return h('option', { value: r, text: charLabel(r) }); }));
+      pick.value = ms.cur;
+      pick.onchange = function () {
+        if (st.dirty) { toast('먼저 저장해 주세요. (저장하지 않은 변경이 있어요)', true); pick.value = ms.cur; return; }
+        ms.cur = pick.value;
+        try { sessionStorage.setItem('member-ref', ms.cur); } catch (e) {}
+        st.pvRoute = ROUTE_OF[parseRef(ms.cur).list];
+        draw();
+      };
+      top.appendChild(pick);
+    }
+    top.appendChild(h('span', { class: 'oha-sp' }));
+    if (st.user) {
+      top.appendChild(h('span', { class: 'oha-note', text: memberId(st.user) || st.user.email || '' }));
+      var lo = h('button', { class: 'oha-btn', type: 'button', text: '로그아웃' });
+      lo.onclick = function () { fb().then(function (c) { return c.auth.signOut(c.a); }); };
+      top.appendChild(lo);
+    }
+    if (ok) {
+      top.appendChild(h('span', { id: 'oha-dirty', class: 'oha-note', text: '● 저장 안 됨', hidden: 'hidden' }));
+      var pv = h('button', { class: 'oha-btn', type: 'button', text: st.preview ? '미리보기 끄기' : '미리보기 켜기' });
+      pv.onclick = function () { st.preview = !st.preview; draw(); };
+      var sv = h('button', { id: 'oha-save', class: 'oha-btn is-main', type: 'button', text: '저장', disabled: 'disabled' });
+      sv.onclick = saveMember;
+      top.appendChild(pv); top.appendChild(sv);
+    }
+    root.appendChild(top);
+
+    function sync() {
+      root.style.setProperty('--oha-top', top.offsetHeight + 'px');
+      var sn = root.querySelector('.oha-snip-wrap');
+      if (sn) { root.style.setProperty('--oha-snip', sn.offsetHeight + 'px'); if (st.ro) st.ro.observe(sn); }
+    }
+    if (st.ro) st.ro.disconnect();
+    if (window.ResizeObserver) { st.ro = new ResizeObserver(sync); st.ro.observe(top); }
+    sync(); setTimeout(sync, 0); setTimeout(sync, 300);
+
+    function msg(title, text) { root.appendChild(h('div', { class: 'oha-login' }, [h('h2', { text: title }), h('p', { text: text })])); }
+    if (!window.SITE_FB) msg('Firebase 설정이 없어요', '관리자가 설치 화면(#setup)에서 Firebase 를 먼저 연결해야 해요.');
+    else if (!st.authReady) msg('불러오는 중…', '잠시만 기다려 주세요.');
+    else if (!st.user) msg('로그인이 필요해요', '사이트 오른쪽 위의 LOGIN 으로 로그인한 뒤 [편집] 버튼을 눌러 주세요.');
+    else if (!ms || ms.uid !== st.user.uid) { loadMember(st.user); msg('불러오는 중…', '회원 정보를 확인하고 있어요.'); }
+    else if (ms.status === 'loading') msg('불러오는 중…', '회원 정보를 확인하고 있어요.');
+    else if (ms.status === 'none') msg('회원 정보가 없어요', '이 계정은 회원 신청 정보가 없어요. 사이트에서 다시 로그인해 보세요.');
+    else if (ms.status === 'pending') msg('승인 대기 중이에요', '관리자가 승인하면 캐릭터를 편집할 수 있어요.');
+    else if (ms.status === 'unassigned') msg('캐릭터 배정 대기 중이에요', '관리자가 담당 캐릭터를 정해 주면 편집할 수 있어요.');
+    else if (ms.status === 'missing') msg('배정된 캐릭터를 찾을 수 없어요', '관리자에게 담당 캐릭터를 다시 확인해 달라고 알려 주세요.');
+    else if (ms.status === 'error') msg('불러오지 못했어요', ms.err || '');
+    else {
+      root.classList.add('is-editor');
+      var target = mcur(ms).target, listKey = mcur(ms).list;
+      var build = function (ed) {
+        ed.appendChild(snipBar(function () { return lastField; }, true));
+        var panel = h('div', { class: 'oha-panel' });
+        panel.appendChild(h('h2', { text: (plainTxt(target.name) || '내 캐릭터') + ' 편집' }));
+        panel.appendChild(h('p', { class: 'oha-note', text: '내용을 고친 뒤 오른쪽 위 [저장]을 눌러 주세요. 저장하면 사이트에 반영돼요.' + (ms.refs.length > 1 ? ' (캐릭터는 위쪽 목록에서 바꿀 수 있어요)' : '') }));
+        panel.appendChild(objectEd(target, listKey));
+        ed.appendChild(h('div', { class: 'oha-main', style: 'grid-template-columns:1fr' }, [panel]));
+      };
+      if (st.preview) {
+        var ed = h('div', { class: 'oha-ed' });
+        build(ed);
+        root.appendChild(h('div', { class: 'oha-split' }, [previewPane(), ed]));
+      } else { st.pvFrame = null; st.pvBody = null; build(root); }
+    }
+    root.appendChild(h('div', { id: 'oha-toast', class: 'oha-toast' }));
+  }
+
   /* ---------- 로그인 화면 / 전체 ---------- */
   function draw() {
     var root = st.root; root.innerHTML = ''; root.classList.remove('is-editor');
+    if (st.view === 'member') { drawMember(root); return; }
     var top = h('div', { class: 'oha-top' });
     top.appendChild(h('h1', { text: '사이트 편집기' }));
     var close = h('button', { class: 'oha-btn', type: 'button', text: '← 사이트로' });
@@ -1896,45 +2194,7 @@
         h('p', { text: '이 계정은 관리자가 아니에요. 로그아웃하고 관리자 계정으로 다시 로그인해 주세요.' })]));
     } else {
       root.classList.add('is-editor');
-      if (!st.draft) {
-        st.draft = clone(S);
-        if (st.draft.owner && !Array.isArray(st.draft.owner)) st.draft.owner = [st.draft.owner];
-        if (st.draft.background) {
-          [['frontImage', ''], ['frontPosition', 'center'], ['frontWidth', ''], ['frontOpacity', 1]].forEach(function (d) {
-            if (!(d[0] in st.draft.background)) st.draft.background[d[0]] = d[1];
-          });
-        }
-        ['characters', 'floormasters', 'others'].forEach(function (k) {
-          (st.draft[k] || []).forEach(function (c) {
-            if (!c || 'faction' in c) return;
-            var keep = {};
-            Object.keys(c).forEach(function (x) { keep[x] = c[x]; delete c[x]; });
-            Object.keys(keep).forEach(function (x) { c[x] = keep[x]; if (x === 'nameEn') c.faction = ''; });
-            if (!('faction' in c)) c.faction = '';
-          });
-        });
-        /* 전신 일러스트 칸: 예전 캐릭터에도 기본으로 보이게 */
-        ['characters', 'floormasters'].forEach(function (k) {
-          (st.draft[k] || []).forEach(function (c) {
-            if (!c || ('fullBody' in c)) return;
-            var keep = {}, done = false;
-            Object.keys(c).forEach(function (x) { keep[x] = c[x]; delete c[x]; });
-            var anchor = 'tilePosition' in keep ? 'tilePosition' : ('tile' in keep ? 'tile' : ('sd' in keep ? 'sd' : ''));
-            function put() {
-              if (done) return; done = true;
-              c.fullBody = 'fullBody' in keep ? keep.fullBody : '';
-            }
-            Object.keys(keep).forEach(function (x) {
-              if (x === 'fullBody' || x === 'portraits') return;
-              c[x] = keep[x];
-              if (x === anchor) put();
-            });
-            put();
-          });
-        });
-        ensureDefaults(st.draft);
-        Object.keys(SKIP).forEach(function (k) { delete st.draft[k]; });
-      }
+      if (!st.draft) initDraft();
       if (st.preview) {
         var ed = h('div', { class: 'oha-ed' });
         renderEditor(ed);
@@ -1968,13 +2228,27 @@
       "        && request.resource.data.message is string\n        && request.resource.data.message.size() > 0\n        && request.resource.data.message.size() <= 1000\n" +
       "        && request.resource.data.secret is bool\n        && request.resource.data.createdAt == request.time;\n" +
       "      allow read: if resource.data.secret == false || isAdmin();\n      allow update, delete: if isAdmin();\n    }\n\n" +
+      "    // 회원 (아이디 · 비밀번호 로그인) : 가입 신청은 누구나, 승인 · 캐릭터 배정은 관리자만\n    match /members/{uid} {\n" +
+      "      allow create: if request.auth != null\n        && request.auth.uid == uid\n        && request.resource.data.keys().hasOnly(['loginId', 'approved', 'charRefs', 'createdAt'])\n" +
+      "        && request.resource.data.loginId is string\n        && request.resource.data.loginId + '@member.ochome.app' == request.auth.token.email\n" +
+      "        && request.resource.data.approved == false\n        && request.resource.data.charRefs is list\n        && request.resource.data.charRefs.size() == 0\n        && request.resource.data.createdAt == request.time;\n" +
+      "      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());\n      allow update, delete: if isAdmin();\n    }\n\n" +
+      "    // 회원이 수정한 캐릭터 내용 (문서 이름 = 캐릭터 번호 : 1, F1, O1 …) : 승인되고 그 캐릭터를 배정받은 회원만 쓸 수 있어요\n    match /charEdits/{ref} {\n      allow read: if true;\n" +
+      "      allow create, update: if request.auth != null\n        && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.approved == true\n" +
+      "        && ref in get(/databases/$(database)/documents/members/$(request.auth.uid)).data.charRefs\n" +
+      "        && request.resource.data.keys().hasOnly(['json', 'rev', 'by'])\n        && request.resource.data.json is string\n        && request.resource.data.json.size() < 200000;\n" +
+      "      allow delete: if isAdmin();\n    }\n\n" +
       "    // 사이트 설정 (편집기가 저장하는 곳)\n    match /site/{docId} {\n      allow read: if true;\n      allow write: if isAdmin();\n    }\n  }\n}\n";
   }
  function storageRules(email) {
     var who = "request.auth != null\n        && request.auth.token.email == '" + email + "'\n        && request.auth.token.email_verified == true";
     return "rules_version = '2';\nservice firebase.storage {\n  match /b/{bucket}/o {\n    match /uploads/{allPaths=**} {\n      allow read: if true;\n" +
       "      allow create, update: if " + who + "\n        && request.resource.size < 10 * 1024 * 1024\n        && request.resource.contentType.matches('image/.*|audio/.*');\n" +
-      "      allow delete: if " + who + ";\n    }\n  }\n}\n";
+      "      allow delete: if " + who + ";\n    }\n\n" +
+      "    // 회원이 올린 파일 (승인된 회원만, 자기 폴더에만)\n    match /member-uploads/{uid}/{file} {\n      allow read: if true;\n" +
+      "      allow create, update: if request.auth != null\n        && request.auth.uid == uid\n        && firestore.get(/databases/(default)/documents/members/$(request.auth.uid)).data.approved == true\n" +
+      "        && request.resource.size < 10 * 1024 * 1024\n        && request.resource.contentType.matches('image/.*|audio/.*');\n" +
+      "      allow delete: if (request.auth != null && request.auth.uid == uid) || (" + who + ");\n    }\n  }\n}\n";
   }
   function configFileText(cfg, email) {
     var keys = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId', 'measurementId'];
@@ -2046,6 +2320,7 @@
     wrap.appendChild(step(5, 'Firebase 콘솔에서 켜 둘 것', [
       h('ul', { class: 'oha-ul' }, [
         h('li', { text: 'Authentication → Sign-in method → Google 사용 설정' }),
+        h('li', { text: '(회원 기능을 쓸 때) Authentication → Sign-in method → 이메일/비밀번호 사용 설정' }),
         h('li', { text: 'Authentication → 설정 → 승인된 도메인에 내 사이트 주소 추가' }),
         h('li', { text: 'Firestore Database 만들기 (프로덕션 모드)' }),
         h('li', { text: 'Storage 시작하기 — 이미지 업로드를 쓸 때 (요금제 안내를 확인하세요)' })])]));
@@ -2066,17 +2341,17 @@
         if (t && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type === 'text')) && !t.closest('.oha-snip-wrap') && !t.closest('.oha-color') && !t.closest('.oha-pop')) lastField = t;
       });
       window.addEventListener('hashchange', function () {
-        var m = location.hash.match(/^#\/?(admin|setup)/);
+        var m = location.hash.match(/^#\/?(admin|setup|member)/);
         st.root.hidden = !m;
         if (m && st.view !== m[1]) { st.view = m[1]; draw(); }
       });
       window.addEventListener('beforeunload', function (e) {
         if (st.dirty) { e.preventDefault(); e.returnValue = ''; }
       });
-      if (adminEmail() && window.SITE_FB) {
+      if (window.SITE_FB) {
         fb().then(function (c) {
-          c.auth.onAuthStateChanged(c.a, function (u) { st.user = u; draw(); });
-        }).catch(function () { draw(); });
+          c.auth.onAuthStateChanged(c.a, function (u) { st.user = u; st.authReady = true; draw(); });
+        }).catch(function () { st.authReady = true; draw(); });
       }
     }
     st.root.hidden = false;
