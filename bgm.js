@@ -457,7 +457,7 @@
   // 사이트로 돌아오면, 재생 중이었거나 자동 재생이 켜져 있던 경우 다시 이어서 틀어요.
   let inAdmin = false, wasWant = false;
   function route() {
-    const adm = /^#\/?(admin|setup)/.test(location.hash);
+    const adm = /^#\/?(admin|setup|member)/.test(location.hash);
     el.style.display = adm ? "none" : "";
     if (adm === inAdmin) return;
     inAdmin = adm;
@@ -478,12 +478,13 @@
   route();
 
   /* =====================================================
-     이 사이트가 활성화돼 있지 않으면(다른 탭 · 다른 창을 쓰는 중) BGM 을 멈춰요.
+     이 사이트가 활성화돼 있지 않으면(다른 탭 · 다른 창을 쓰는 중) BGM 을 서서히 줄여 멈춰요.
      다시 돌아오면, 멈추기 전에 재생 중이었던 경우에만 이어서 틀어요.
      (편집기 미리보기 화면은 편집기에 포커스가 있으니 탭이 숨겨졌을 때만 멈춰요)
      ===================================================== */
   let sleepWant = false;
   function inactive() { return document.hidden || (!PREVIEW && !document.hasFocus()); }
+
   /* 페이드아웃 : 음량을 서서히 줄인 뒤 멈추고, 음량은 원래대로 돌려놔요 */
   const FADE_MS = 1200;                 // ★ 페이드아웃 시간 (ms). 숫자를 키우면 더 천천히 꺼져요
   let fadeTimer = 0;
