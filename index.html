@@ -404,13 +404,13 @@
     function errMsg(e) {
       var c = (e && e.code) || "";
       if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return "아이디 또는 비밀번호가 맞지 않아요.";
-      if (/email-already-in-use/.test(c)) return "이미 사용 중인 아이디예요.";
-      if (/weak-password/.test(c)) return "비밀번호는 6자 이상이어야 해요.";
-      if (/operation-not-allowed|configuration-not-found/.test(c)) return "아직 회원 기능이 켜지지 않았어요. (관리자: Firebase 콘솔에서 이메일/비밀번호 로그인을 사용 설정해 주세요)";
-      if (/too-many-requests/.test(c)) return "시도가 너무 많아요. 잠시 후 다시 해주세요.";
-      if (/signup-closed/.test(c)) return "현재 회원가입 신청을 받지 않아요.";
-      if (/network/.test(c)) return "네트워크 연결을 확인해 주세요.";
-      return "처리하지 못했어요. 잠시 후 다시 시도해 주세요.";
+      if (/email-already-in-use/.test(c)) return "사용 중인 아이디";
+      if (/weak-password/.test(c)) return "비밀번호 6자 이상";
+      if (/operation-not-allowed|configuration-not-found/.test(c)) return "로그인 기능 비활설화. Firebase 콘솔에서 이메일/비밀번호 로그인 사용 설정 필요.";
+      if (/too-many-requests/.test(c)) return "잠시 후 재시도";
+      if (/signup-closed/.test(c)) return "현재 회원가입 신청 닫힘";
+      if (/network/.test(c)) return "네트워크 연결을 확인";
+      return "처리 실패. 잠시 후 재시도";
     }
     function closeModal() { if (modal) { modal.remove(); modal = null; } }
 
@@ -428,7 +428,7 @@
           '<p class="mb-msg" id="mbMsg"></p>' +
           '<div class="mb-row"><button type="button" class="mb-go">로그인</button><button type="button" class="mb-cancel">닫기</button></div>' +
           '<div class="mb-join">' +
-            '<p class="mb-note">아직 회원이 아니신가요? 위에 아이디와 비밀번호를 적고 아래 버튼을 눌러 가입을 신청해 주세요. 관리자가 승인하면 담당 캐릭터를 편집할 수 있어요.</p>' +
+            '<p class="mb-note">회원가입 신청 후 관리자에게 문의 바랍니다</p>' +
             '<button type="button" class="mb-signup">회원가입 신청</button>' +
           '</div>' +
         '</div>';
@@ -440,17 +440,17 @@
       function applyClosed(v) {                                       // 관리자가 가입 신청을 막아 둔 경우
         closed = v;
         sg.disabled = v || busy;
-        joinNote.textContent = v ? "현재 회원가입 신청을 받지 않고 있어요." : joinText;
+        joinNote.textContent = v ? "회원가입 신청 닫힘" : joinText;
       }
       sdk().then(function (c) { return c.fs.getDoc(c.fs.doc(c.db, "site", "signup")); })
         .then(function (snap) { applyClosed(snap.exists() && snap.data().closed === true); }).catch(function () {});
       function say(t, ok) { msg.textContent = t || ""; msg.className = "mb-msg" + (t ? (ok ? " ok" : " bad") : ""); }
       function submit(kind) {
         if (busy) return;
-        if (PREVIEW) return say("미리보기에서는 실제로 로그인 · 가입되지 않아요.", true);   // 모양만 보여줘요
+        if (PREVIEW) return;
         var uid = id.value.trim().toLowerCase(), pass = pw.value;
-        if (!/^[a-z0-9][a-z0-9_.-]{1,18}[a-z0-9]$/.test(uid) || /\.\./.test(uid)) return say("아이디는 영문 · 숫자(와 _ . -) 3~20자로 적어주세요. (대소문자 구분 없음)");
-        if (pass.length < 6) return say("비밀번호는 6자 이상이어야 해요.");
+        if (!/^[a-z0-9][a-z0-9_.-]{1,18}[a-z0-9]$/.test(uid) || /\.\./.test(uid)) return say("아이디는 3~20자 이내의 영문, 숫자, _(언더바), -(하이픈)을 사용하여 작성");
+        if (pass.length < 6) return say("비밀번호 6자 이상");
         busy = true; go.disabled = true; sg.disabled = true; say("처리 중…", true);
         sdk().then(function (c) {
           if (kind !== "join") return c.au.signInWithEmailAndPassword(c.a, uid + DOM, pass);
@@ -459,7 +459,7 @@
             return c.au.createUserWithEmailAndPassword(c.a, uid + DOM, pass);
           });
         }).then(function () {
-          if (kind === "join") { say("신청이 접수됐어요! 관리자가 승인하면 편집할 수 있어요.", true); setTimeout(closeModal, 2200); }
+          if (kind === "join") { say("관리자 승인 이후 권한이 부여됩니다.", true); setTimeout(closeModal, 2200); }
           else closeModal();
         }).catch(function (e) { say(errMsg(e)); })
           .then(function () { busy = false; go.disabled = false; sg.disabled = closed; });
@@ -508,7 +508,7 @@
         var uid = idOf(user.email), refs = refsOf(info);
         if (uid) {
           h += '<span class="mb-id">' + esc(uid) + '</span>';
-          if (!info) h += '<span class="mb-wait">정보를 불러오지 못했어요</span>';
+          if (!info) h += '<span class="mb-wait">정보 로딩 실패</span>';
           else if (!info.approved) h += '<span class="mb-wait">승인 대기 중</span>';
           else if (!refs.length && !permsOf(info).length) h += '<span class="mb-wait">권한 배정 대기 중</span>';
           else h += '<button type="button" class="mb-btn on" data-a="edit">편집</button>';
