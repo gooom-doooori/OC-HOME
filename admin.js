@@ -1112,13 +1112,13 @@
         if (!path) { clearField(); return; }          /* 직접 올린 파일이 아니면 링크만 지워요 */
         var msg = countUses(url) > 1
           ? '다른 칸에서도 사용중인 이미지입니다.\n 정말 지우시겠습니까?'
-          : '파일을 스토리지에서 완전히 삭제합니다. \n 되돌릴 수 없어요.';
+          : '파일을 스토리지에서 완전히 삭제합니다. \n 되돌릴 수 없습니다';
         if (!confirm(msg)) return;
         del.innerHTML = ICON_BUSY; del.classList.add('is-busy'); del.disabled = true;
         deleteUpload(path).then(function () {
           clearField(); toast('제거 완료');
         }).catch(function (e) {
-          if (e && e.code === 'storage/object-not-found') { clearField(); toast('이미 없는 파일이라 링크만 지웠어요.'); }
+          if (e && e.code === 'storage/object-not-found') { clearField(); toast('링크 삭제 왼료'); }
           else toast('실패: ' + (e.message || e), true);
         }).then(function () { del.innerHTML = ICON_TRASH; del.classList.remove('is-busy'); del.disabled = false; });
       };
@@ -1439,10 +1439,12 @@
   function arrayEd(arr, key, pkey) {
     var box = h('div');
     var openItems = [];                                  /* 순서를 바꿔도 펼쳐 둔 항목은 그대로 펼쳐져 있게 */
+    var lock = memberLock(key, pkey), firstDraw = true;     /* 회원 편집기 : 담당 캐릭터만 보여요 */
     function draw() {
       box.innerHTML = '';
       var simple = arr.every(function (x) { return typeof x !== 'object'; });
       arr.forEach(function (item, i) {
+        if (lock && lock.indexOf(refFor(key, i)) < 0) return;
         var holder = null, headOf = null;                /* holder: 이 항목 전체, headOf: 위 / 아래 판정에 쓸 줄 */
         function icoBtn(cls, icon, tip, fn, off) {
           var b = h('button', { class: 'oha-mini oha-ico ' + cls, type: 'button', title: tip, 'aria-label': tip });
@@ -1452,6 +1454,7 @@
           return b;
         }
         var ctl = function () {
+          if (lock) return [];
           var grip = h('span', { class: 'oha-mini oha-ico oha-grip', draggable: 'true', title: '끌어서 순서 바꾸기', role: 'button', 'aria-label': '끌어서 순서 바꾸기' });
           grip.innerHTML = ICON_GRIP;
           grip.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); });
@@ -1496,7 +1499,7 @@
         } else {                                        /* 객체 목록 : 카드 */
           var sum = h('summary', null, [h('span', { text: title(item, i) }), h('span', { class: 'oha-sp' })].concat(ctl()));
           holder = h('details', { class: 'oha-box oha-li' }, [sum, valueEd(item, function (nv) { arr[i] = nv; }, key, key)]);
-          if (openItems.indexOf(item) > -1) holder.open = true;
+          if (openItems.indexOf(item) > -1 || (lock && firstDraw)) holder.open = true;
           holder.addEventListener('toggle', function () {
             if (!item || typeof item !== 'object') return;
             var at = openItems.indexOf(item);
@@ -1551,8 +1554,8 @@
         }
         menu.hidden = false;
       };
-      box.appendChild(add);
-      box.appendChild(menu);
+      if (!lock) { box.appendChild(add); box.appendChild(menu); }
+      firstDraw = false;
     }
     draw();
     return box;
@@ -1565,7 +1568,7 @@
       var ia = ORDER.indexOf(a), ib = ORDER.indexOf(b);
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
     });
-    return keys;
+    return st.view === 'member' ? keys.filter(memberAllows) : keys;
   }
 
   /* ---------- 자주 쓰는 코드 버튼 (편집기 위쪽) ----------
@@ -1746,7 +1749,8 @@
     var nav = h('div', { class: 'oha-nav' });
     var panel = h('div', { class: 'oha-panel' });
     var keys = tabs();
-    if (!st.tab || keys.indexOf(st.tab) < 0) st.tab = keys[0];
+    var allTabs = keys.concat(extraTabs());
+    if (!st.tab || allTabs.indexOf(st.tab) < 0) { st.tab = allTabs[0]; if (TAB_ROUTE[st.tab] != null) st.pvRoute = TAB_ROUTE[st.tab]; }
     function show() {
       [].forEach.call(nav.children, function (b) { b.classList.toggle('is-on', b.dataset.k === st.tab); });
       panel.innerHTML = '';
@@ -1757,7 +1761,7 @@
       var ed = valueEd(v, function (nv) { st.draft[st.tab] = nv; }, st.tab, '');
       panel.appendChild(ed);
     }
-    keys.concat(['__gb', '__mem']).forEach(function (k) {
+    allTabs.forEach(function (k) {
       var b = h('button', { type: 'button', text: k === '__gb' ? '방명록 관리' : k === '__mem' ? '회원 관리' : (TAB_NAME[k] || k) });
       b.dataset.k = k; b.onclick = function () {
         st.tab = k; show();
@@ -1796,12 +1800,12 @@
           var rm = h('button', { class: 'oha-btn is-bad', type: 'button', text: '글 삭제' });
           sv.onclick = function () {
             c.fs.updateDoc(c.fs.doc(c.db, col, d.id), { reply: rp.value.trim() })
-              .then(function () { toast('답글을 저장했어요.'); })
-              .catch(function (e) { toast('저장하지 못했어요: ' + e.message, true); });
+              .then(function () { toast('답글 저장 성공.'); })
+              .catch(function (e) { toast('저장 실패: ' + e.message, true); });
           };
           rm.onclick = function () {
             if (!confirm('이 글을 지울까요? 되돌릴 수 없어요.')) return;
-            c.fs.deleteDoc(c.fs.doc(c.db, col, d.id)).then(function () { card.remove(); toast('지웠어요.'); })
+            c.fs.deleteDoc(c.fs.doc(c.db, col, d.id)).then(function () { card.remove(); toast('삭제 왼료'); })
               .catch(function (e) { toast('지우지 못했어요: ' + e.message, true); });
           };
           card.appendChild(rp);
@@ -1826,9 +1830,9 @@
       return c.fs.setDoc(c.fs.doc(c.db, 'site', 'config'), { json: json, rev: rev, by: st.user.email }).then(function () {
         try { localStorage.setItem('site-override-v1', JSON.stringify({ rev: rev, data: data })); } catch (e) {}
         st.dirty = false; $('#oha-dirty').hidden = true;
-        toast('저장했어요! 사이트를 새로고침하면 반영돼요.');
+        toast('저장 성공! 사이트를 새로고침하면 반영돼요.'); window.dispatchEvent(new Event('oh-saved'));
       });
-    }).catch(function (e) { btn.disabled = false; toast('저장하지 못했어요: ' + (e.message || e), true); })
+    }).catch(function (e) { btn.disabled = false; toast('저장 실패: ' + (e.message || e), true); })
       .then(function () { btn.textContent = '저장'; });
   }
 
@@ -1884,11 +1888,15 @@
 
   /* ==========================================================
      회원 기능 (아이디 · 비밀번호)
-     - 관리자 : "회원 관리" 탭에서 승인 · 담당 캐릭터 배정 (한 회원에게 여러 캐릭터 가능)
-     - 회원   : #member 에서 담당 캐릭터만 편집 → Firestore charEdits/{캐릭터 번호} 에 저장
+     - 관리자 : "회원 관리" 탭에서 승인 · 담당 캐릭터(여러 개 가능) · 편집 권한 배정
+     - 회원   : [편집] 버튼 → 관리자 편집기와 같은 화면(#member). 권한이 있는 항목만 보여요.
+       · 담당 캐릭터  → Firestore charEdits/{캐릭터 번호}
+       · 페어 · 오너 · 배경 · 색상 · 글꼴 · BGM → Firestore sectionEdits/{항목 이름}
+       · 방명록 관리  → 방명록 글에 답글 달기 · 삭제
      ========================================================== */
   var MEMBER_DOMAIN = '@member.ochome.app';
-  var ROUTE_OF = { characters: 'character', floormasters: 'floormaster', others: 'other' };
+  var PERM_LIST = [['pairs', '페어 목록'], ['owner', '오너 페이지'], ['guestbook', '방명록 관리'], ['background', '배경'], ['colors', '색상'], ['fonts', '글꼴'], ['bgmPlayer', 'BGM 플레이어']];
+  var SECTION_KEYS = ['pairs', 'owner', 'background', 'colors', 'fonts', 'bgmPlayer'];
   function parseRef(ref) {
     var m = /^([FO]?)(\d+)$/i.exec(String(ref || '')); if (!m) return null;
     var p = m[1].toUpperCase();
@@ -1899,11 +1907,11 @@
     var e = (u && u.email) || '';
     return e.slice(-MEMBER_DOMAIN.length) === MEMBER_DOMAIN ? e.slice(0, -MEMBER_DOMAIN.length) : '';
   }
-  /* 회원 정보에서 담당 캐릭터 목록 (예전 형식 charRef 도 읽어요) */
   function refsOf(info) {
     if (info && Array.isArray(info.charRefs)) return info.charRefs.filter(Boolean).map(String);
     return info && info.charRef ? [String(info.charRef)] : [];
   }
+  function permsOf(info) { return info && Array.isArray(info.perms) ? info.perms.filter(Boolean).map(String) : []; }
   function charLabel(ref) {
     var t = parseRef(ref), c = t && st.draft && st.draft[t.list] && st.draft[t.list][t.idx];
     return ref + ' · ' + (c ? (plainTxt(c.name) || '(이름 없음)') : '(없는 캐릭터)');
@@ -1915,12 +1923,62 @@
     others().forEach(function (c, i) { o.push('O' + (i + 1)); });
     return o;
   }
+  function refFor(key, i) { return key === 'floormasters' ? 'F' + (i + 1) : key === 'others' ? 'O' + (i + 1) : String(i + 1); }
+
+  /* 회원 편집기에서 캐릭터 목록은 담당 캐릭터만 보여요 (추가 · 삭제 · 순서 변경 불가) */
+  function memberLock(key, pkey) {
+    if (st.view !== 'member' || pkey) return null;
+    var ms = st.mState;
+    if (!ms || ms.status !== 'ok') return null;
+    return (key === 'characters' || key === 'floormasters' || key === 'others') ? ms.refs : null;
+  }
+  function memberAllows(k) {
+    var ms = st.mState; if (!ms || ms.status !== 'ok') return false;
+    if (k === 'characters') return ms.refs.some(function (r) { return /^\d+$/.test(r); });
+    if (k === 'floormasters') return ms.refs.some(function (r) { return /^F\d+$/i.test(r); });
+    if (k === 'others') return ms.refs.some(function (r) { return /^O\d+$/i.test(r); });
+    return SECTION_KEYS.indexOf(k) > -1 && ms.perms.indexOf(k) > -1;
+  }
+  function extraTabs() {
+    if (st.view === 'member') { var ms = st.mState; return (ms && ms.status === 'ok' && ms.perms.indexOf('guestbook') > -1) ? ['__gb'] : []; }
+    return ['__gb', '__mem'];
+  }
+  /* [편집] 버튼을 누른 페이지에 맞는 탭으로 열어요 (index.html 이 sessionStorage 에 적어둬요) */
+  function takeHint() {
+    var t = '';
+    try { t = sessionStorage.getItem('edit-tab') || ''; sessionStorage.removeItem('edit-tab'); } catch (e) {}
+    return t;
+  }
+  function applyHint(tab) { st.tab = tab; st.pvRoute = TAB_ROUTE[tab] || ''; }
+  function memberCacheSig(cc) {
+    var p = Object.keys(cc.edits || {}).map(function (k) { return k + ':' + (cc.edits[k].rev || 0); });
+    Object.keys(cc.sections || {}).forEach(function (k) { p.push('s:' + k + ':' + (cc.sections[k].rev || 0)); });
+    return p.sort().join('|');
+  }
 
   /* ---------- 관리자 : 회원 관리 탭 ---------- */
   function renderMembers(panel) {
     panel.appendChild(h('h2', { text: '회원 관리' }));
     panel.appendChild(h('p', { class: 'oha-note', text: '가입신청 목록' }));
-    panel.appendChild(h('p', { class: 'oha-note', text: '※ 캐릭터는 번호로 연결됨. 캐릭터 변경 및 삭제 시 재확인 요망.' }));
+    /* 회원가입 신청 막기 : 체크하면 로그인창의 [회원가입 신청]이 꺼지고, 보안 규칙도 새 가입 정보를 받지 않아요 */
+    var blockBox = h('input', { type: 'checkbox', disabled: 'disabled' });
+    panel.appendChild(h('div', { class: 'oha-box', style: 'padding:10px 12px;margin:8px 0' }, [
+      h('label', { style: 'font-weight:700' }, [blockBox, ' 회원가입 신청 막기']);
+    fb().then(function (c) {
+      var ref = c.fs.doc(c.db, 'site', 'signup');
+      return c.fs.getDoc(ref).then(function (snap) {
+        blockBox.checked = snap.exists() && snap.data().closed === true;
+        blockBox.disabled = false;
+        blockBox.onchange = function () {
+          var v = blockBox.checked;
+          blockBox.disabled = true;
+          c.fs.setDoc(ref, { closed: v, rev: Date.now() })
+            .then(function () { toast(v ? '회원가입 신청 닫음' : '회원가입 신청 활성화'); })
+            .catch(function (e) { blockBox.checked = !v; toast('저장 실패: ' + (e.message || e), true); })
+            .then(function () { blockBox.disabled = false; });
+        };
+      });
+    }).catch(function () {});
     var list = h('div', null, [h('p', { text: '불러오는 중…' })]);
     panel.appendChild(list);
     fb().then(function (c) {
@@ -1931,7 +1989,7 @@
         var rows = [], used = {};
         snap.forEach(function (d) { rows.push(d); refsOf(d.data()).forEach(function (r) { used[r] = (used[r] || 0) + 1; }); });
         rows.forEach(function (d) {
-          var v = d.data(), cur = refsOf(v);
+          var v = d.data(), cur = refsOf(v), curPerms = permsOf(v);
           var when = v.createdAt && v.createdAt.toDate ? v.createdAt.toDate().toLocaleString('ko-KR') : '';
           var card = h('div', { class: 'oha-gb' + (v.approved ? '' : ' is-secret') });
           card.appendChild(h('div', null, [h('b', { text: v.loginId || '(아이디 없음)' }),
@@ -1940,11 +1998,9 @@
           var ap = h('input', { type: 'checkbox' }); ap.checked = !!v.approved;
           card.appendChild(h('div', { style: 'margin:8px 0' }, [h('label', null, [ap, ' 승인'])]));
 
-          /* 담당 캐릭터 : 체크박스 목록 (여러 개 선택 가능) */
-          var known = allRefs();
-          var opts = known.slice();
-          cur.forEach(function (r) { if (opts.indexOf(r) < 0) opts.push(r); });   // 없어진 캐릭터도 보이게
-          var boxes = [];
+          /* 담당 캐릭터 (여러 개) */
+          var known = allRefs(), opts = known.slice(), boxes = [];
+          cur.forEach(function (r) { if (opts.indexOf(r) < 0) opts.push(r); });
           var body = h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px 16px;padding:4px 0' });
           opts.forEach(function (r) {
             var cb = h('input', { type: 'checkbox' }); cb.checked = cur.indexOf(r) > -1; cb.value = r;
@@ -1952,37 +2008,50 @@
             body.appendChild(h('label', { style: 'white-space:nowrap' }, [cb, ' ' + (known.indexOf(r) < 0 ? r + ' (없는 캐릭터)' : charLabel(r))]));
           });
           var sum = h('span', { text: '담당 캐릭터 (' + cur.length + ')' });
-          boxes.forEach(function (cb) {
-            cb.onchange = function () { sum.textContent = '담당 캐릭터 (' + boxes.filter(function (b) { return b.checked; }).length + ')'; };
-          });
+          boxes.forEach(function (cb) { cb.onchange = function () { sum.textContent = '담당 캐릭터 (' + boxes.filter(function (b) { return b.checked; }).length + ')'; }; });
           var det = h('details', { class: 'oha-box' }, [h('summary', null, [sum]), body]);
           if (cur.length) det.open = true;
           card.appendChild(det);
 
+          /* 편집 권한 (페어 · 오너 · 방명록 관리 · 배경 · 색상 · 글꼴 · BGM) */
+          var pboxes = [];
+          var pbody = h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px 16px;padding:4px 0' });
+          PERM_LIST.forEach(function (p) {
+            var cb = h('input', { type: 'checkbox' }); cb.checked = curPerms.indexOf(p[0]) > -1; cb.value = p[0];
+            pboxes.push(cb);
+            pbody.appendChild(h('label', { style: 'white-space:nowrap' }, [cb, ' ' + p[1]]));
+          });
+          var psum = h('span', { text: '편집 권한 (' + curPerms.length + ')' });
+          pboxes.forEach(function (cb) { cb.onchange = function () { psum.textContent = '편집 권한 (' + pboxes.filter(function (b) { return b.checked; }).length + ')'; }; });
+          var pdet = h('details', { class: 'oha-box' }, [h('summary', null, [psum]), pbody]);
+          if (curPerms.length) pdet.open = true;
+          card.appendChild(pdet);
+
           var dups = cur.filter(function (r) { return used[r] > 1; });
-          if (dups.length) card.appendChild(h('p', { class: 'oha-note', style: 'color:#b3261e', text: '⚠ 다른 회원에게도 배정된 캐릭터가 있어요: ' + dups.join(', ') }));
+          if (dups.length) card.appendChild(h('p', { class: 'oha-note', style: 'color:#b3261e', text: '⚠ 다른 회원에게도 배정된 캐릭터: ' + dups.join(', ') }));
 
           var sv = h('button', { class: 'oha-btn', type: 'button', text: '저장' });
           var rs = h('button', { class: 'oha-btn', type: 'button', text: '회원이 수정한 내용 지우기' });
           var rm = h('button', { class: 'oha-btn is-bad', type: 'button', text: '회원 삭제' });
-          function checked() { return boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; }); }
+          function checkedOf(arr) { return arr.filter(function (b) { return b.checked; }).map(function (b) { return b.value; }); }
           sv.onclick = function () {
-            var refs = checked();
-            c.fs.updateDoc(c.fs.doc(c.db, 'members', d.id), { approved: ap.checked, charRefs: refs })
-              .then(function () { toast('저장 완료'); v.charRefs = refs; cur = refs; })
+            var refs = checkedOf(boxes), perms = checkedOf(pboxes);
+            c.fs.updateDoc(c.fs.doc(c.db, 'members', d.id), { approved: ap.checked, charRefs: refs, perms: perms })
+              .then(function () { toast('저장 성공.'); v.charRefs = refs; v.perms = perms; cur = refs; curPerms = perms; })
               .catch(function (e) { toast('저장 실패: ' + (e.message || e), true); });
           };
           rs.onclick = function () {
-            var refs = cur.slice();
-            if (!refs.length) return toast('담당 캐릭터 없음', true);
-            if (!confirm(refs.join(', ') + ' 캐릭터에 회원이 수정해 둔 내용을 모두 지우시겠습니까?')) return;
-            Promise.all(refs.map(function (r) { return c.fs.deleteDoc(c.fs.doc(c.db, 'charEdits', r)); }))
-              .then(function () { toast('완료'); })
-              .catch(function (e) { toast('실패: ' + (e.message || e), true); });
+            var targets = cur.map(function (r) { return ['charEdits', r]; });
+            curPerms.forEach(function (p) { if (SECTION_KEYS.indexOf(p) > -1) targets.push(['sectionEdits', p]); });
+            if (!targets.length) return toast('담당 캐릭터나 편집 권한 없음', true);
+            if (!confirm(targets.map(function (t) { return t[1]; }).join(', ') + ' 에 회원이 수정한 내용을 모두 지웁니다.')) return;
+            Promise.all(targets.map(function (t) { return c.fs.deleteDoc(c.fs.doc(c.db, t[0], t[1])); }))
+              .then(function () { toast('삭제 왼료'); })
+              .catch(function (e) { toast('지우지 못했어요: ' + (e.message || e), true); });
           };
           rm.onclick = function () {
-            if (!confirm('이 회원 정보를 지우시겠습니까?')) return;
-            c.fs.deleteDoc(c.fs.doc(c.db, 'members', d.id)).then(function () { card.remove(); toast('완료'); })
+            if (!confirm('이 회원 정보를 지웁니다.)')) return;
+            c.fs.deleteDoc(c.fs.doc(c.db, 'members', d.id)).then(function () { card.remove(); toast('삭제 왼료'); })
               .catch(function (e) { toast('실패: ' + (e.message || e), true); });
           };
           card.appendChild(h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px' }, [sv, rs, rm]));
@@ -1991,15 +2060,11 @@
       });
     }).catch(function (e) {
       list.innerHTML = '';
-      list.appendChild(h('p', { text: '로드 실패: ' + (e.message || e) + ' 보안규칙 확인 요망' }));
+      list.appendChild(h('p', { text: '로딩 실패: ' + (e.message || e) + ' 보안 규칙 업데이트 확인 요망' }));
     });
   }
 
-  /* ---------- 회원 : 내 캐릭터 편집 (#member) ---------- */
-  function mcur(ms) {
-    var t = parseRef(ms.cur);
-    return { list: t.list, idx: t.idx, target: st.draft[t.list][t.idx] };
-  }
+  /* ---------- 회원 : 편집기 (#member) ---------- */
   function loadMember(u) {
     var ms = st.mState = { uid: u.uid, status: 'loading' };
     st.draft = null; st.dirty = false;
@@ -2009,22 +2074,33 @@
         var info = snap.data(); ms.info = info;
         if (!info.approved) { ms.status = 'pending'; return; }
         var refs = refsOf(info).filter(function (r) { return parseRef(r); });
-        if (!refs.length) { ms.status = 'unassigned'; return; }
+        var perms = permsOf(info).filter(function (p) { return SECTION_KEYS.indexOf(p) > -1 || p === 'guestbook'; });
+        if (!refs.length && !perms.length) { ms.status = 'unassigned'; return; }
         initDraft();
         var valid = refs.filter(function (r) { var t = parseRef(r); return st.draft[t.list] && st.draft[t.list][t.idx]; });
-        if (!valid.length) { ms.status = 'missing'; return; }
-        return Promise.all(valid.map(function (r) {
-          return c.fs.getDoc(c.fs.doc(c.db, 'charEdits', r)).then(function (es) {
-            if (!es.exists()) return;
+        if (!valid.length && !perms.length) { ms.status = 'missing'; return; }
+        var cfgRev = 0;
+        try { cfgRev = (JSON.parse(localStorage.getItem('site-override-v1') || 'null') || {}).rev || 0; } catch (e) {}
+        var jobs = [], secs = perms.filter(function (p) { return SECTION_KEYS.indexOf(p) > -1; });
+        valid.forEach(function (r) {
+          jobs.push(c.fs.getDoc(c.fs.doc(c.db, 'charEdits', r)).then(function (es) {
+            if (!es.exists() || (es.data().rev || 0) <= cfgRev) return;   // 관리자가 더 나중에 저장했으면 그쪽이 우선
             var t = parseRef(r), cur = st.draft[t.list][t.idx];
             try { var d = JSON.parse(es.data().json); Object.keys(d).forEach(function (k) { cur[k] = d[k]; }); } catch (e) {}
-          });
-        })).then(function () {
+          }));
+        });
+        secs.forEach(function (k) {
+          jobs.push(c.fs.getDoc(c.fs.doc(c.db, 'sectionEdits', k)).then(function (es) {
+            if (!es.exists() || (es.data().rev || 0) <= cfgRev) return;
+            try { st.draft[k] = JSON.parse(es.data().json); } catch (e) {}
+          }));
+        });
+        return Promise.all(jobs).then(function () {
           ensureDefaults(st.draft);
-          ms.refs = valid;
-          var want = ''; try { want = sessionStorage.getItem('member-ref') || ''; } catch (e) {}
-          ms.cur = valid.indexOf(want) > -1 ? want : valid[0];
-          st.pvRoute = ROUTE_OF[parseRef(ms.cur).list];
+          if (st.draft.owner && !Array.isArray(st.draft.owner)) st.draft.owner = [st.draft.owner];
+          ms.refs = valid; ms.perms = perms; ms.snap = {};
+          valid.forEach(function (r) { var t = parseRef(r); ms.snap[r] = JSON.stringify(st.draft[t.list][t.idx]); });
+          secs.forEach(function (k) { ms.snap[k] = JSON.stringify(st.draft[k]); });
           ms.status = 'ok';
         });
       });
@@ -2034,21 +2110,36 @@
 
   function saveMember() {
     var ms = st.mState;
-    if (!st.user || !ms || ms.status !== 'ok') return toast('로그인 상태 확인', true);
-    var ref = ms.cur, json = JSON.stringify(mcur(ms).target);
-    if (json.length > 190000) return toast('사이즈 초과', true);
+    if (!st.user || !ms || ms.status !== 'ok') return toast('로그인 상태를 확인', true);
+    var jobs = [];
+    ms.refs.forEach(function (r) {
+      var t = parseRef(r), j = JSON.stringify(st.draft[t.list][t.idx]);
+      if (j !== ms.snap[r]) jobs.push({ coll: 'charEdits', id: r, json: j, kind: 'c', max: 190000 });
+    });
+    ms.perms.forEach(function (k) {
+      if (SECTION_KEYS.indexOf(k) < 0) return;
+      var j = JSON.stringify(st.draft[k]);
+      if (j !== ms.snap[k]) jobs.push({ coll: 'sectionEdits', id: k, json: j, kind: 's', max: 290000 });
+    });
+    if (!jobs.length) { st.dirty = false; var d0 = $('#oha-dirty'); if (d0) d0.hidden = true; return toast('바뀐 내용 없음'); }
+    var big = jobs.filter(function (x) { return x.json.length > x.max; })[0];
+    if (big) return toast(big.id + ' 이미지 용량 초과', true);
     var btn = $('#oha-save'); btn.disabled = true; btn.textContent = '저장 중…';
     fb().then(function (c) {
-      var rev = Date.now();
-      return c.fs.setDoc(c.fs.doc(c.db, 'charEdits', ref), { json: json, rev: rev, by: (ms.info && ms.info.loginId) || '' }).then(function () {
+      var rev = Date.now(), by = (ms.info && ms.info.loginId) || '';
+      return Promise.all(jobs.map(function (x) {
+        return c.fs.setDoc(c.fs.doc(c.db, x.coll, x.id), { json: x.json, rev: rev, by: by });
+      })).then(function () {
         try {   /* 내 화면에서도 바로 반영되도록 캐시를 같이 갱신해요 */
-          var cc = JSON.parse(localStorage.getItem('site-member-v1') || 'null') || { sig: '', edits: {} };
-          cc.edits[ref] = { rev: rev, data: JSON.parse(json) };
-          cc.sig = Object.keys(cc.edits).sort().map(function (k) { return k + ':' + (cc.edits[k].rev || 0); }).join('|');
+          var cc = JSON.parse(localStorage.getItem('site-member-v1') || 'null') || { sig: '', edits: {}, sections: {} };
+          cc.edits = cc.edits || {}; cc.sections = cc.sections || {};
+          jobs.forEach(function (x) { var o = { rev: rev, data: JSON.parse(x.json) }; if (x.kind === 'c') cc.edits[x.id] = o; else cc.sections[x.id] = o; });
+          cc.sig = memberCacheSig(cc);
           localStorage.setItem('site-member-v1', JSON.stringify(cc));
         } catch (e) {}
+        jobs.forEach(function (x) { ms.snap[x.id] = x.json; });
         st.dirty = false; var d = $('#oha-dirty'); if (d) d.hidden = true;
-        toast('저장 완료');
+        toast('저장 성공! 사이트를 새로고침하면 반영돼요.'); window.dispatchEvent(new Event('oh-saved'));
       });
     }).catch(function (e) { btn.disabled = false; toast('저장 실패: ' + (e.message || e), true); })
       .then(function () { btn.textContent = '저장'; });
@@ -2058,27 +2149,13 @@
     var ms = st.mState;
     var ok = !!(st.user && ms && ms.uid === st.user.uid && ms.status === 'ok');
     var top = h('div', { class: 'oha-top' });
-    top.appendChild(h('h1', { text: '내 캐릭터 편집' }));
+    top.appendChild(h('h1', { text: '사이트 편집기' }));
     var back = h('button', { class: 'oha-btn', type: 'button', text: '← 사이트로' });
     back.onclick = function () {
-      if (st.dirty && !confirm('저장하지 않은 변경이 있습니다.')) return;
-      location.hash = '#' + ((ok && ROUTE_OF[mcur(ms).list]) || 'character');
+      if (st.dirty && !confirm('저장하지 않은 변경이 있습니다')) return;
+      location.hash = '#' + (ok ? (TAB_ROUTE[st.tab] || '') : '');
     };
     top.appendChild(back);
-    /* 담당 캐릭터가 여러 명이면 여기서 골라요 */
-    if (ok && ms.refs.length > 1) {
-      var pick = h('select', { class: 'oha-in', style: 'width:auto;max-width:260px', title: '편집할 캐릭터' },
-        ms.refs.map(function (r) { return h('option', { value: r, text: charLabel(r) }); }));
-      pick.value = ms.cur;
-      pick.onchange = function () {
-        if (st.dirty) { toast('저장하지 않은 변경이 있습니다.', true); pick.value = ms.cur; return; }
-        ms.cur = pick.value;
-        try { sessionStorage.setItem('member-ref', ms.cur); } catch (e) {}
-        st.pvRoute = ROUTE_OF[parseRef(ms.cur).list];
-        draw();
-      };
-      top.appendChild(pick);
-    }
     top.appendChild(h('span', { class: 'oha-sp' }));
     if (st.user) {
       top.appendChild(h('span', { class: 'oha-note', text: memberId(st.user) || st.user.email || '' }));
@@ -2118,20 +2195,11 @@
     else if (ms.status === 'error') msg('로드 실패', ms.err || '');
     else {
       root.classList.add('is-editor');
-      var target = mcur(ms).target, listKey = mcur(ms).list;
-      var build = function (ed) {
-        ed.appendChild(snipBar(function () { return lastField; }, true));
-        var panel = h('div', { class: 'oha-panel' });
-        panel.appendChild(h('h2', { text: (plainTxt(target.name) || '내 캐릭터') + ' 편집' }));
-        panel.appendChild(h('p', { class: 'oha-note', text: '편집 후 저장' + (ms.refs.length > 1 ? '' : '') }));
-        panel.appendChild(objectEd(target, listKey));
-        ed.appendChild(h('div', { class: 'oha-main', style: 'grid-template-columns:1fr' }, [panel]));
-      };
       if (st.preview) {
         var ed = h('div', { class: 'oha-ed' });
-        build(ed);
+        renderEditor(ed);
         root.appendChild(h('div', { class: 'oha-split' }, [previewPane(), ed]));
-      } else { st.pvFrame = null; st.pvBody = null; build(root); }
+      } else { st.pvFrame = null; st.pvBody = null; renderEditor(root); }
     }
     root.appendChild(h('div', { id: 'oha-toast', class: 'oha-toast' }));
   }
@@ -2150,7 +2218,7 @@
     top.appendChild(close);
     top.appendChild(h('span', { class: 'oha-sp' }));
     if (st.user) {
-      top.appendChild(h('span', { class: 'oha-note', text: st.user.email + (isAdmin() ? '' : ' (관리자가 아니에요)') }));
+      top.appendChild(h('span', { class: 'oha-note', text: st.user.email + (isAdmin() ? '' : ' 관리자 권한') }));
       var lo = h('button', { class: 'oha-btn', type: 'button', text: '로그아웃' });
       lo.onclick = function () { fb().then(function (c) { return c.auth.signOut(c.a); }); };
       top.appendChild(lo);
@@ -2185,13 +2253,13 @@
       var go = h('button', { class: 'oha-btn is-main', type: 'button', text: 'Google 로 로그인' });
       go.onclick = function () {
         fb().then(function (c) { return c.auth.signInWithPopup(c.a, new c.auth.GoogleAuthProvider()); })
-          .catch(function (e) { toast('로그인하지 못했어요: ' + (e.message || e), true); });
+          .catch(function (e) { toast('로그인 실패: ' + (e.message || e), true); });
       };
       root.appendChild(h('div', { class: 'oha-login' }, [h('h2', { text: '관리자 로그인' }),
-        h('p', { text: '관리자 계정으로 로그인하면 사이트를 편집할 수 있어요.' }), go]));
+        h('p', { text: '관리자 로그인으로 사이트 편집' }), go]));
     } else if (!isAdmin()) {
-      root.appendChild(h('div', { class: 'oha-login' }, [h('h2', { text: '권한이 없어요' }),
-        h('p', { text: '이 계정은 관리자가 아니에요. 로그아웃하고 관리자 계정으로 다시 로그인해 주세요.' })]));
+      root.appendChild(h('div', { class: 'oha-login' }, [h('h2', { text: '권한 미달' }),
+        h('p', { text: '관리자 권한 필요' })]));
     } else {
       root.classList.add('is-editor');
       if (!st.draft) initDraft();
@@ -2220,25 +2288,7 @@
   }
   function validEmail(s) { return /^[^\s'"\\@]+@[^\s'"\\@]+\.[^\s'"\\@]+$/.test(s); }
   function firestoreRules(email) {
-    return "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n\n" +
-      "    function isAdmin() {\n      return request.auth != null\n        && request.auth.token.email == '" + email + "'\n        && request.auth.token.email_verified == true;\n    }\n\n" +
-      "    // 방명록 (컬렉션 이름 : guests)\n    match /guests/{id} {\n" +
-      "      allow create: if request.resource.data.keys().hasOnly(['name', 'message', 'secret', 'createdAt'])\n" +
-      "        && request.resource.data.name is string\n        && request.resource.data.name.size() > 0\n        && request.resource.data.name.size() <= 20\n" +
-      "        && request.resource.data.message is string\n        && request.resource.data.message.size() > 0\n        && request.resource.data.message.size() <= 1000\n" +
-      "        && request.resource.data.secret is bool\n        && request.resource.data.createdAt == request.time;\n" +
-      "      allow read: if resource.data.secret == false || isAdmin();\n      allow update, delete: if isAdmin();\n    }\n\n" +
-      "    // 회원 (아이디 · 비밀번호 로그인) : 가입 신청은 누구나, 승인 · 캐릭터 배정은 관리자만\n    match /members/{uid} {\n" +
-      "      allow create: if request.auth != null\n        && request.auth.uid == uid\n        && request.resource.data.keys().hasOnly(['loginId', 'approved', 'charRefs', 'createdAt'])\n" +
-      "        && request.resource.data.loginId is string\n        && request.resource.data.loginId + '@member.ochome.app' == request.auth.token.email\n" +
-      "        && request.resource.data.approved == false\n        && request.resource.data.charRefs is list\n        && request.resource.data.charRefs.size() == 0\n        && request.resource.data.createdAt == request.time;\n" +
-      "      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());\n      allow update, delete: if isAdmin();\n    }\n\n" +
-      "    // 회원이 수정한 캐릭터 내용 (문서 이름 = 캐릭터 번호 : 1, F1, O1 …) : 승인되고 그 캐릭터를 배정받은 회원만 쓸 수 있어요\n    match /charEdits/{ref} {\n      allow read: if true;\n" +
-      "      allow create, update: if request.auth != null\n        && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.approved == true\n" +
-      "        && ref in get(/databases/$(database)/documents/members/$(request.auth.uid)).data.charRefs\n" +
-      "        && request.resource.data.keys().hasOnly(['json', 'rev', 'by'])\n        && request.resource.data.json is string\n        && request.resource.data.json.size() < 200000;\n" +
-      "      allow delete: if isAdmin();\n    }\n\n" +
-      "    // 사이트 설정 (편집기가 저장하는 곳)\n    match /site/{docId} {\n      allow read: if true;\n      allow write: if isAdmin();\n    }\n  }\n}\n";
+    return "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n\n    function isAdmin() {\n      return request.auth != null\n        && request.auth.token.email == '__EMAIL__'\n        && request.auth.token.email_verified == true;\n    }\n\n    // 승인된 회원인지, 어떤 권한이 있는지 (members 문서를 읽어서 확인해요)\n    function memberData() {\n      return get(/databases/$(database)/documents/members/$(request.auth.uid)).data;\n    }\n    function isMember() {\n      return request.auth != null\n        && exists(/databases/$(database)/documents/members/$(request.auth.uid))\n        && memberData().approved == true;\n    }\n    function hasPerm(p) { return isMember() && p in memberData().get('perms', []); }\n    function hasChar(ref) { return isMember() && ref in memberData().get('charRefs', []); }\n\n    // 회원가입 신청을 받는 중인지 (관리자가 회원 관리 탭에서 '회원가입 신청 막기'를 체크하면 site/signup 에 closed: true 가 저장돼요)\n    function signupOpen() {\n      return !exists(/databases/$(database)/documents/site/signup)\n        || get(/databases/$(database)/documents/site/signup).data.get('closed', false) != true;\n    }\n\n    // 방명록 (컬렉션 이름 : guests) : '방명록 관리' 권한이 있는 회원은 비밀글을 읽고 답글을 달고 지울 수 있어요\n    match /guests/{id} {\n      allow create: if request.resource.data.keys().hasOnly(['name', 'message', 'secret', 'createdAt'])\n        && request.resource.data.name is string\n        && request.resource.data.name.size() > 0\n        && request.resource.data.name.size() <= 20\n        && request.resource.data.message is string\n        && request.resource.data.message.size() > 0\n        && request.resource.data.message.size() <= 1000\n        && request.resource.data.secret is bool\n        && request.resource.data.createdAt == request.time;\n      allow read: if resource.data.secret == false || isAdmin() || hasPerm('guestbook');\n      allow update: if isAdmin()\n        || (hasPerm('guestbook') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply']));\n      allow delete: if isAdmin() || hasPerm('guestbook');\n    }\n\n    // 회원 (아이디 · 비밀번호 로그인) : 가입 신청은 누구나, 승인 · 캐릭터 배정 · 권한은 관리자만\n    match /members/{uid} {\n      allow create: if request.auth != null\n        && request.auth.uid == uid\n        && request.resource.data.keys().hasOnly(['loginId', 'approved', 'charRefs', 'perms', 'createdAt'])\n        && request.resource.data.loginId is string\n        && request.resource.data.loginId + '@member.ochome.app' == request.auth.token.email\n        && request.resource.data.approved == false\n        && request.resource.data.charRefs is list\n        && request.resource.data.charRefs.size() == 0\n        && request.resource.data.perms is list\n        && request.resource.data.perms.size() == 0\n        && request.resource.data.createdAt == request.time\n        && signupOpen();\n      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());\n      allow update, delete: if isAdmin();\n    }\n\n    // 회원이 수정한 캐릭터 내용 (문서 이름 = 캐릭터 번호 : 1, F1, O1 …)\n    // 승인되고 그 캐릭터를 담당으로 배정받은 회원만 쓸 수 있어요 (한 회원이 여러 캐릭터 담당 가능)\n    match /charEdits/{ref} {\n      allow read: if true;\n      allow create, update: if hasChar(ref)\n        && request.resource.data.keys().hasOnly(['json', 'rev', 'by'])\n        && request.resource.data.json is string\n        && request.resource.data.json.size() < 200000;\n      allow delete: if isAdmin();\n    }\n\n    // 회원이 수정한 사이트 항목 (문서 이름 = pairs, owner, background, colors, fonts, bgmPlayer)\n    // 그 항목의 편집 권한을 받은 회원만 쓸 수 있어요\n    match /sectionEdits/{key} {\n      allow read: if true;\n      allow create, update: if key in ['pairs', 'owner', 'background', 'colors', 'fonts', 'bgmPlayer']\n        && hasPerm(key)\n        && request.resource.data.keys().hasOnly(['json', 'rev', 'by'])\n        && request.resource.data.json is string\n        && request.resource.data.json.size() < 300000;\n      allow delete: if isAdmin();\n    }\n\n    // 사이트 설정 (편집기가 저장하는 곳)\n    match /site/{docId} {\n      allow read: if true;\n      allow write: if isAdmin();\n    }\n  }\n}\n".split('__EMAIL__').join(email);
   }
  function storageRules(email) {
     var who = "request.auth != null\n        && request.auth.token.email == '" + email + "'\n        && request.auth.token.email_verified == true";
@@ -2333,6 +2383,7 @@
   function mount(view) {
     injectCss();
     st.view = view || 'admin';
+    var hint0 = takeHint(); if (hint0) applyHint(hint0);
     if (!st.root) {
       st.root = h('div', { id: 'oha' });
       document.body.appendChild(st.root);
@@ -2343,7 +2394,12 @@
       window.addEventListener('hashchange', function () {
         var m = location.hash.match(/^#\/?(admin|setup|member)/);
         st.root.hidden = !m;
-        if (m && st.view !== m[1]) { st.view = m[1]; draw(); }
+        if (m) {
+          var hint = takeHint();                       // [편집] 버튼을 누른 페이지에 맞는 탭으로 열어요
+          if (hint) applyHint(hint);
+          if (st.view !== m[1]) { st.view = m[1]; draw(); }
+          else if (hint) draw();
+        }
       });
       window.addEventListener('beforeunload', function (e) {
         if (st.dirty) { e.preventDefault(); e.returnValue = ''; }
