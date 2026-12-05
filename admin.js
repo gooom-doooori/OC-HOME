@@ -1830,7 +1830,7 @@
       return c.fs.setDoc(c.fs.doc(c.db, 'site', 'config'), { json: json, rev: rev, by: st.user.email }).then(function () {
         try { localStorage.setItem('site-override-v1', JSON.stringify({ rev: rev, data: data })); } catch (e) {}
         st.dirty = false; $('#oha-dirty').hidden = true;
-        toast('저장 성공! 사이트를 새로고침하면 반영돼요.'); window.dispatchEvent(new Event('oh-saved'));
+        toast('저장 성공'); window.dispatchEvent(new Event('oh-saved'));
       });
     }).catch(function (e) { btn.disabled = false; toast('저장 실패: ' + (e.message || e), true); })
       .then(function () { btn.textContent = '저장'; });
@@ -2139,7 +2139,7 @@
         } catch (e) {}
         jobs.forEach(function (x) { ms.snap[x.id] = x.json; });
         st.dirty = false; var d = $('#oha-dirty'); if (d) d.hidden = true;
-        toast('저장 성공! 사이트를 새로고침하면 반영돼요.'); window.dispatchEvent(new Event('oh-saved'));
+        toast('저장 성공'); window.dispatchEvent(new Event('oh-saved'));
       });
     }).catch(function (e) { btn.disabled = false; toast('저장 실패: ' + (e.message || e), true); })
       .then(function () { btn.textContent = '저장'; });
