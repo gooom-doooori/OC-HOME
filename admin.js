@@ -1112,13 +1112,13 @@
         if (!path) { clearField(); return; }          /* 직접 올린 파일이 아니면 링크만 지워요 */
         var msg = countUses(url) > 1
           ? '다른 칸에서도 사용중인 이미지입니다.\n 정말 지우시겠습니까?'
-          : '파일을 스토리지에서 완전히 삭제합니다. \n 되돌릴 수 없습니다';
+          : '파일을 스토리지에서 완전히 삭제합니다. \n 되돌릴 수 없어요.';
         if (!confirm(msg)) return;
         del.innerHTML = ICON_BUSY; del.classList.add('is-busy'); del.disabled = true;
         deleteUpload(path).then(function () {
           clearField(); toast('제거 완료');
         }).catch(function (e) {
-          if (e && e.code === 'storage/object-not-found') { clearField(); toast('링크 삭제 왼료'); }
+          if (e && e.code === 'storage/object-not-found') { clearField(); toast('이미 없는 파일이라 링크만 지웠어요.'); }
           else toast('실패: ' + (e.message || e), true);
         }).then(function () { del.innerHTML = ICON_TRASH; del.classList.remove('is-busy'); del.disabled = false; });
       };
@@ -1800,12 +1800,12 @@
           var rm = h('button', { class: 'oha-btn is-bad', type: 'button', text: '글 삭제' });
           sv.onclick = function () {
             c.fs.updateDoc(c.fs.doc(c.db, col, d.id), { reply: rp.value.trim() })
-              .then(function () { toast('답글 저장 성공.'); })
-              .catch(function (e) { toast('저장 실패: ' + e.message, true); });
+              .then(function () { toast('답글을 저장했어요.'); })
+              .catch(function (e) { toast('저장하지 못했어요: ' + e.message, true); });
           };
           rm.onclick = function () {
             if (!confirm('이 글을 지울까요? 되돌릴 수 없어요.')) return;
-            c.fs.deleteDoc(c.fs.doc(c.db, col, d.id)).then(function () { card.remove(); toast('삭제 왼료'); })
+            c.fs.deleteDoc(c.fs.doc(c.db, col, d.id)).then(function () { card.remove(); toast('지웠어요.'); })
               .catch(function (e) { toast('지우지 못했어요: ' + e.message, true); });
           };
           card.appendChild(rp);
@@ -1830,9 +1830,9 @@
       return c.fs.setDoc(c.fs.doc(c.db, 'site', 'config'), { json: json, rev: rev, by: st.user.email }).then(function () {
         try { localStorage.setItem('site-override-v1', JSON.stringify({ rev: rev, data: data })); } catch (e) {}
         st.dirty = false; $('#oha-dirty').hidden = true;
-        toast('저장 성공'); window.dispatchEvent(new Event('oh-saved'));
+        toast('저장했어요! 사이트를 새로고침하면 반영돼요.'); window.dispatchEvent(new Event('oh-saved'));
       });
-    }).catch(function (e) { btn.disabled = false; toast('저장 실패: ' + (e.message || e), true); })
+    }).catch(function (e) { btn.disabled = false; toast('저장하지 못했어요: ' + (e.message || e), true); })
       .then(function () { btn.textContent = '저장'; });
   }
 
@@ -1959,11 +1959,13 @@
   /* ---------- 관리자 : 회원 관리 탭 ---------- */
   function renderMembers(panel) {
     panel.appendChild(h('h2', { text: '회원 관리' }));
-    panel.appendChild(h('p', { class: 'oha-note', text: '가입신청 목록' }));
+    panel.appendChild(h('p', { class: 'oha-note', text: '가입을 신청한 회원이에요. "승인"을 체크하고, 담당 캐릭터(여러 개 가능)와 편집 권한을 고른 뒤 저장하면 그 회원이 로그인했을 때 [편집] 버튼이 생겨요.' }));
+    panel.appendChild(h('p', { class: 'oha-note', text: '※ 캐릭터는 번호로 연결돼요. 캐릭터 순서를 바꾸거나 지우면 여기서 담당 캐릭터를 다시 확인해 주세요.' }));
     /* 회원가입 신청 막기 : 체크하면 로그인창의 [회원가입 신청]이 꺼지고, 보안 규칙도 새 가입 정보를 받지 않아요 */
     var blockBox = h('input', { type: 'checkbox', disabled: 'disabled' });
     panel.appendChild(h('div', { class: 'oha-box', style: 'padding:10px 12px;margin:8px 0' }, [
-      h('label', { style: 'font-weight:700' }, [blockBox, ' 회원가입 신청 막기']);
+      h('label', { style: 'font-weight:700' }, [blockBox, ' 회원가입 신청 막기']),
+      h('p', { class: 'oha-note', text: '체크하면 새로운 가입 신청을 받지 않아요. 이미 가입한 회원은 그대로 사용할 수 있어요.' })]));
     fb().then(function (c) {
       var ref = c.fs.doc(c.db, 'site', 'signup');
       return c.fs.getDoc(ref).then(function (snap) {
@@ -1973,8 +1975,8 @@
           var v = blockBox.checked;
           blockBox.disabled = true;
           c.fs.setDoc(ref, { closed: v, rev: Date.now() })
-            .then(function () { toast(v ? '회원가입 신청 닫음' : '회원가입 신청 활성화'); })
-            .catch(function (e) { blockBox.checked = !v; toast('저장 실패: ' + (e.message || e), true); })
+            .then(function () { toast(v ? '회원가입 신청을 막았어요.' : '회원가입 신청을 다시 받아요.'); })
+            .catch(function (e) { blockBox.checked = !v; toast('저장하지 못했어요: ' + (e.message || e), true); })
             .then(function () { blockBox.disabled = false; });
         };
       });
@@ -1985,7 +1987,7 @@
       var q = c.fs.query(c.fs.collection(c.db, 'members'), c.fs.orderBy('createdAt', 'desc'), c.fs.limit(200));
       return c.fs.getDocs(q).then(function (snap) {
         list.innerHTML = '';
-        if (snap.empty) { list.appendChild(h('p', { text: '신청 내역 없음' })); return; }
+        if (snap.empty) { list.appendChild(h('p', { text: '아직 가입 신청이 없어요.' })); return; }
         var rows = [], used = {};
         snap.forEach(function (d) { rows.push(d); refsOf(d.data()).forEach(function (r) { used[r] = (used[r] || 0) + 1; }); });
         rows.forEach(function (d) {
@@ -2028,7 +2030,7 @@
           card.appendChild(pdet);
 
           var dups = cur.filter(function (r) { return used[r] > 1; });
-          if (dups.length) card.appendChild(h('p', { class: 'oha-note', style: 'color:#b3261e', text: '⚠ 다른 회원에게도 배정된 캐릭터: ' + dups.join(', ') }));
+          if (dups.length) card.appendChild(h('p', { class: 'oha-note', style: 'color:#b3261e', text: '⚠ 다른 회원에게도 배정된 캐릭터가 있어요: ' + dups.join(', ') }));
 
           var sv = h('button', { class: 'oha-btn', type: 'button', text: '저장' });
           var rs = h('button', { class: 'oha-btn', type: 'button', text: '회원이 수정한 내용 지우기' });
@@ -2037,22 +2039,22 @@
           sv.onclick = function () {
             var refs = checkedOf(boxes), perms = checkedOf(pboxes);
             c.fs.updateDoc(c.fs.doc(c.db, 'members', d.id), { approved: ap.checked, charRefs: refs, perms: perms })
-              .then(function () { toast('저장 성공.'); v.charRefs = refs; v.perms = perms; cur = refs; curPerms = perms; })
-              .catch(function (e) { toast('저장 실패: ' + (e.message || e), true); });
+              .then(function () { toast('저장했어요.'); v.charRefs = refs; v.perms = perms; cur = refs; curPerms = perms; })
+              .catch(function (e) { toast('저장하지 못했어요: ' + (e.message || e), true); });
           };
           rs.onclick = function () {
             var targets = cur.map(function (r) { return ['charEdits', r]; });
             curPerms.forEach(function (p) { if (SECTION_KEYS.indexOf(p) > -1) targets.push(['sectionEdits', p]); });
-            if (!targets.length) return toast('담당 캐릭터나 편집 권한 없음', true);
-            if (!confirm(targets.map(function (t) { return t[1]; }).join(', ') + ' 에 회원이 수정한 내용을 모두 지웁니다.')) return;
+            if (!targets.length) return toast('담당 캐릭터나 편집 권한이 없어요.', true);
+            if (!confirm(targets.map(function (t) { return t[1]; }).join(', ') + ' 에 회원이 수정해 둔 내용을 모두 지울까요? (사이트에는 원래 내용이 나와요)')) return;
             Promise.all(targets.map(function (t) { return c.fs.deleteDoc(c.fs.doc(c.db, t[0], t[1])); }))
-              .then(function () { toast('삭제 왼료'); })
+              .then(function () { toast('지웠어요.'); })
               .catch(function (e) { toast('지우지 못했어요: ' + (e.message || e), true); });
           };
           rm.onclick = function () {
-            if (!confirm('이 회원 정보를 지웁니다.)')) return;
-            c.fs.deleteDoc(c.fs.doc(c.db, 'members', d.id)).then(function () { card.remove(); toast('삭제 왼료'); })
-              .catch(function (e) { toast('실패: ' + (e.message || e), true); });
+            if (!confirm('이 회원 정보를 지울까요? (로그인 계정 자체는 Firebase 콘솔 → Authentication 에서 지울 수 있어요. 계정이 남아 있으면 다시 로그인할 때 새 신청으로 올라와요.)')) return;
+            c.fs.deleteDoc(c.fs.doc(c.db, 'members', d.id)).then(function () { card.remove(); toast('지웠어요.'); })
+              .catch(function (e) { toast('지우지 못했어요: ' + (e.message || e), true); });
           };
           card.appendChild(h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px' }, [sv, rs, rm]));
           list.appendChild(card);
@@ -2060,7 +2062,7 @@
       });
     }).catch(function (e) {
       list.innerHTML = '';
-      list.appendChild(h('p', { text: '로딩 실패: ' + (e.message || e) + ' 보안 규칙 업데이트 확인 요망' }));
+      list.appendChild(h('p', { text: '불러오지 못했어요: ' + (e.message || e) + ' (보안 규칙을 새 내용으로 게시했는지 확인해 주세요)' }));
     });
   }
 
@@ -2110,7 +2112,7 @@
 
   function saveMember() {
     var ms = st.mState;
-    if (!st.user || !ms || ms.status !== 'ok') return toast('로그인 상태를 확인', true);
+    if (!st.user || !ms || ms.status !== 'ok') return toast('로그인 상태를 확인해 주세요.', true);
     var jobs = [];
     ms.refs.forEach(function (r) {
       var t = parseRef(r), j = JSON.stringify(st.draft[t.list][t.idx]);
@@ -2121,9 +2123,9 @@
       var j = JSON.stringify(st.draft[k]);
       if (j !== ms.snap[k]) jobs.push({ coll: 'sectionEdits', id: k, json: j, kind: 's', max: 290000 });
     });
-    if (!jobs.length) { st.dirty = false; var d0 = $('#oha-dirty'); if (d0) d0.hidden = true; return toast('바뀐 내용 없음'); }
+    if (!jobs.length) { st.dirty = false; var d0 = $('#oha-dirty'); if (d0) d0.hidden = true; return toast('바뀐 내용이 없어요.'); }
     var big = jobs.filter(function (x) { return x.json.length > x.max; })[0];
-    if (big) return toast(big.id + ' 이미지 용량 초과', true);
+    if (big) return toast(big.id + ' 내용이 너무 커요. 이미지는 주소로 넣어 주세요.', true);
     var btn = $('#oha-save'); btn.disabled = true; btn.textContent = '저장 중…';
     fb().then(function (c) {
       var rev = Date.now(), by = (ms.info && ms.info.loginId) || '';
@@ -2139,9 +2141,9 @@
         } catch (e) {}
         jobs.forEach(function (x) { ms.snap[x.id] = x.json; });
         st.dirty = false; var d = $('#oha-dirty'); if (d) d.hidden = true;
-        toast('저장 성공'); window.dispatchEvent(new Event('oh-saved'));
+        toast('저장했어요! 사이트를 새로고침하면 반영돼요.'); window.dispatchEvent(new Event('oh-saved'));
       });
-    }).catch(function (e) { btn.disabled = false; toast('저장 실패: ' + (e.message || e), true); })
+    }).catch(function (e) { btn.disabled = false; toast('저장하지 못했어요: ' + (e.message || e), true); })
       .then(function () { btn.textContent = '저장'; });
   }
 
@@ -2152,7 +2154,7 @@
     top.appendChild(h('h1', { text: '사이트 편집기' }));
     var back = h('button', { class: 'oha-btn', type: 'button', text: '← 사이트로' });
     back.onclick = function () {
-      if (st.dirty && !confirm('저장하지 않은 변경이 있습니다')) return;
+      if (st.dirty && !confirm('저장하지 않은 변경이 있어요. 나갈까요?')) return;
       location.hash = '#' + (ok ? (TAB_ROUTE[st.tab] || '') : '');
     };
     top.appendChild(back);
@@ -2183,16 +2185,16 @@
     sync(); setTimeout(sync, 0); setTimeout(sync, 300);
 
     function msg(title, text) { root.appendChild(h('div', { class: 'oha-login' }, [h('h2', { text: title }), h('p', { text: text })])); }
-    if (!window.SITE_FB) msg('Firebase 설정 없음', '설치 화면(#setup)에서 Firebase 연결 필요');
-    else if (!st.authReady) msg('불러오는 중...', '로딩 중...');
-    else if (!st.user) msg('로그인 필요', '로그인 후 편집');
-    else if (!ms || ms.uid !== st.user.uid) { loadMember(st.user); msg('로딩 중…', '회원 정보 확인 중'); }
-    else if (ms.status === 'loading') msg('로딩 중…', '회원 정보 확인 중');
-    else if (ms.status === 'none') msg('존재하지 않는 회원.', '회원 신청 내역 없음.');
-    else if (ms.status === 'pending') msg('승인 대기 중', '관리자 승인 대기');
-    else if (ms.status === 'unassigned') msg('캐릭터 배정 대기', '캐릭터 배정 후 편집 가능');
-    else if (ms.status === 'missing') msg('배정된 캐릭터 불명', '관리자 연락 요망');
-    else if (ms.status === 'error') msg('로드 실패', ms.err || '');
+    if (!window.SITE_FB) msg('Firebase 설정이 없어요', '관리자가 설치 화면(#setup)에서 Firebase 를 먼저 연결해야 해요.');
+    else if (!st.authReady) msg('불러오는 중…', '잠시만 기다려 주세요.');
+    else if (!st.user) msg('로그인이 필요해요', '사이트 오른쪽 위의 LOGIN 으로 로그인한 뒤 [편집] 버튼을 눌러 주세요.');
+    else if (!ms || ms.uid !== st.user.uid) { loadMember(st.user); msg('불러오는 중…', '회원 정보를 확인하고 있어요.'); }
+    else if (ms.status === 'loading') msg('불러오는 중…', '회원 정보를 확인하고 있어요.');
+    else if (ms.status === 'none') msg('회원 정보가 없어요', '이 계정은 회원 신청 정보가 없어요. 사이트에서 다시 로그인해 보세요.');
+    else if (ms.status === 'pending') msg('승인 대기 중이에요', '관리자가 승인하면 편집할 수 있어요.');
+    else if (ms.status === 'unassigned') msg('권한 배정 대기 중이에요', '관리자가 담당 캐릭터나 편집 권한을 정해 주면 편집할 수 있어요.');
+    else if (ms.status === 'missing') msg('배정된 캐릭터를 찾을 수 없어요', '관리자에게 담당 캐릭터를 다시 확인해 달라고 알려 주세요.');
+    else if (ms.status === 'error') msg('불러오지 못했어요', ms.err || '');
     else {
       root.classList.add('is-editor');
       if (st.preview) {
@@ -2212,13 +2214,13 @@
     top.appendChild(h('h1', { text: '사이트 편집기' }));
     var close = h('button', { class: 'oha-btn', type: 'button', text: '← 사이트로' });
     close.onclick = function () {
-      if (st.dirty && !confirm('저장하지 않은 변경이 있습니다.')) return;
+      if (st.dirty && !confirm('저장하지 않은 변경이 있어요. 나갈까요?')) return;
       location.hash = '#';
     };
     top.appendChild(close);
     top.appendChild(h('span', { class: 'oha-sp' }));
     if (st.user) {
-      top.appendChild(h('span', { class: 'oha-note', text: st.user.email + (isAdmin() ? '' : ' 관리자 권한') }));
+      top.appendChild(h('span', { class: 'oha-note', text: st.user.email + (isAdmin() ? '' : ' (관리자가 아니에요)') }));
       var lo = h('button', { class: 'oha-btn', type: 'button', text: '로그아웃' });
       lo.onclick = function () { fb().then(function (c) { return c.auth.signOut(c.a); }); };
       top.appendChild(lo);
@@ -2253,13 +2255,13 @@
       var go = h('button', { class: 'oha-btn is-main', type: 'button', text: 'Google 로 로그인' });
       go.onclick = function () {
         fb().then(function (c) { return c.auth.signInWithPopup(c.a, new c.auth.GoogleAuthProvider()); })
-          .catch(function (e) { toast('로그인 실패: ' + (e.message || e), true); });
+          .catch(function (e) { toast('로그인하지 못했어요: ' + (e.message || e), true); });
       };
       root.appendChild(h('div', { class: 'oha-login' }, [h('h2', { text: '관리자 로그인' }),
-        h('p', { text: '관리자 로그인으로 사이트 편집' }), go]));
+        h('p', { text: '관리자 계정으로 로그인하면 사이트를 편집할 수 있어요.' }), go]));
     } else if (!isAdmin()) {
-      root.appendChild(h('div', { class: 'oha-login' }, [h('h2', { text: '권한 미달' }),
-        h('p', { text: '관리자 권한 필요' })]));
+      root.appendChild(h('div', { class: 'oha-login' }, [h('h2', { text: '권한이 없어요' }),
+        h('p', { text: '이 계정은 관리자가 아니에요. 로그아웃하고 관리자 계정으로 다시 로그인해 주세요.' })]));
     } else {
       root.classList.add('is-editor');
       if (!st.draft) initDraft();
