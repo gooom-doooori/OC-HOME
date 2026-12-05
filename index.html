@@ -32,7 +32,7 @@
 
     /* ----- 회원이 수정한 캐릭터 내용 합치기 (회원이 쓴 글은 위험한 코드를 걸러내고 적용해요) ----- */
     var MKEY = 'site-member-v1';
-    var URLK = { image: 1, pairImage: 1, sd: 1, tile: 1, fullBody: 1, customFront: 1, customBack: 1, favicon: 1, bgm: 1, link: 1 };
+    var URLK = { image: 1, pairImage: 1, sd: 1, tile: 1, fullBody: 1, customFront: 1, customBack: 1, favicon: 1, bgm: 1, link: 1, url: 1, siteUrl: 1, titleImage: 1, file: 1, frontImage: 1, ownerImage: 1 };
     var CSSK = { tilePosition: 1, customRatio: 1, color: 1, subColor: 1, textColor: 1 };
     var NUMK = { customRadius: 1 };
     var BADEL = 'script,style,iframe,frame,frameset,object,embed,link,meta,base,form,applet,noscript,svg,math';
@@ -57,6 +57,14 @@
       if (URLK[key]) { var u = v.replace(/["'<>\s\\]/g, ''); return /^(javascript|vbscript|data:text)/i.test(u.replace(/[\u0000-\u001f]/g, '')) ? '' : u; }
       if (CSSK[key]) return v.replace(/["'<>;{}\\]/g, '');
       return v.indexOf('<') > -1 ? cleanHtml(v) : v;
+    }
+    var SECKEYS = ['pairs', 'owner', 'background', 'colors', 'fonts', 'bgmPlayer'];
+    function applySections(secs, cfgRev) {
+      Object.keys(secs || {}).forEach(function (k) {
+        var e = secs[k];
+        if (SECKEYS.indexOf(k) < 0 || !e || e.data == null || (e.rev || 0) <= cfgRev) return;
+        S[k] = cleanVal(e.data, '');
+      });
     }
     function applyMember(edits, cfgRev) {
       Object.keys(edits || {}).forEach(function (ref) {
@@ -100,6 +108,7 @@
     var mcache = null;
     try { mcache = JSON.parse(localStorage.getItem(MKEY) || 'null'); } catch (e) {}
     if (mcache && mcache.edits) applyMember(mcache.edits, (cached && cached.rev) || 0);
+    if (mcache && mcache.sections) applySections(mcache.sections, (cached && cached.rev) || 0);
     if (!cfg || S.remote === false) return;
 
     var BASE = 'https://www.gstatic.com/firebasejs/' + (S.firebaseSdk || '13.0.0') + '/';
@@ -114,10 +123,11 @@
           var db = m[1].getFirestore(app);
           return Promise.all([
             m[1].getDoc(m[1].doc(db, 'site', 'config')),
-            m[1].getDocs(m[1].collection(db, 'charEdits')).catch(function () { return null; })
+            m[1].getDocs(m[1].collection(db, 'charEdits')).catch(function () { return null; }),
+            m[1].getDocs(m[1].collection(db, 'sectionEdits')).catch(function () { return null; })
           ]);
         }).then(function (res) {
-          var snap = res[0], ms = res[1], need = null;
+          var snap = res[0], ms = res[1], ss = res[2], need = null;
           var have = cached ? cached.rev : 0;
           if (!snap.exists()) {
             if (cached) { try { localStorage.removeItem(KEY); } catch (e) {} need = 'reset'; }
@@ -129,17 +139,22 @@
               need = v.rev;
             }
           }
-          if (ms) {
-            var edits = {}, parts = [];
-            ms.forEach(function (d) {
+          if (ms || ss) {
+            var edits = {}, secs = {}, parts = [];
+            if (ms) ms.forEach(function (d) {
               var x = d.data(), o;
               try { o = JSON.parse(x.json); } catch (e) { return; }
               edits[d.id] = { rev: x.rev || 0, data: o }; parts.push(d.id + ':' + (x.rev || 0));
             });
+            if (ss) ss.forEach(function (d) {
+              var x = d.data(), o;
+              try { o = JSON.parse(x.json); } catch (e) { return; }
+              secs[d.id] = { rev: x.rev || 0, data: o }; parts.push('s:' + d.id + ':' + (x.rev || 0));
+            });
             parts.sort();
             var sig = parts.join('|');
             if (sig !== (mcache ? mcache.sig : '')) {
-              try { localStorage.setItem(MKEY, JSON.stringify({ sig: sig, edits: edits })); } catch (e) {}
+              try { localStorage.setItem(MKEY, JSON.stringify({ sig: sig, edits: edits, sections: secs })); } catch (e) {}
               if (need === null) need = 'm' + sig;
             }
           }
@@ -379,6 +394,7 @@
       if (info && Array.isArray(info.charRefs)) return info.charRefs.filter(Boolean).map(String);
       return info && info.charRef ? [String(info.charRef)] : [];
     }
+    function permsOf(info) { return info && Array.isArray(info.perms) ? info.perms.filter(Boolean) : []; }
     function charName(ref) {
       var m = /^([FO]?)(\d+)$/i.exec(ref); if (!m || typeof SITE === "undefined") return ref;
       var p = m[1].toUpperCase(), list = p === "F" ? SITE.floormasters : p === "O" ? SITE.others : SITE.characters;
@@ -387,11 +403,12 @@
     }
     function errMsg(e) {
       var c = (e && e.code) || "";
-      if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return "아이디 또는 비밀번호 불일치";
-      if (/email-already-in-use/.test(c)) return "이미 사용 중인 아이디";
-      if (/weak-password/.test(c)) return "비밀번호는 6자 이상";
-      if (/operation-not-allowed|configuration-not-found/.test(c)) return "로그인 기능 비활설화 됨. Firebase 콘솔에서 이메일/비밀번호 로그인을 사용 설정 필요.";
+      if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return "아이디 또는 비밀번호가 맞지 않아요.";
+      if (/email-already-in-use/.test(c)) return "사용 중인 아이디";
+      if (/weak-password/.test(c)) return "비밀번호 6자 이상";
+      if (/operation-not-allowed|configuration-not-found/.test(c)) return "로그인 기능 비활설화. Firebase 콘솔에서 이메일/비밀번호 로그인 사용 설정 필요.";
       if (/too-many-requests/.test(c)) return "잠시 후 재시도";
+      if (/signup-closed/.test(c)) return "현재 회원가입 신청 닫힘";
       if (/network/.test(c)) return "네트워크 연결을 확인";
       return "처리 실패. 잠시 후 재시도";
     }
@@ -411,29 +428,41 @@
           '<p class="mb-msg" id="mbMsg"></p>' +
           '<div class="mb-row"><button type="button" class="mb-go">로그인</button><button type="button" class="mb-cancel">닫기</button></div>' +
           '<div class="mb-join">' +
-            '<p class="mb-note">회원가입 신청 후 관리자에게 문의 바랍니다.</p>' +
+            '<p class="mb-note">회원가입 신청 후 관리자에게 문의 바랍니다</p>' +
             '<button type="button" class="mb-signup">회원가입 신청</button>' +
           '</div>' +
         '</div>';
       document.body.appendChild(el);
       modal = el;
       var id = el.querySelector("#mbId"), pw = el.querySelector("#mbPw"), msg = el.querySelector("#mbMsg");
-      var go = el.querySelector(".mb-go"), sg = el.querySelector(".mb-signup");
+      var go = el.querySelector(".mb-go"), sg = el.querySelector(".mb-signup"), joinNote = el.querySelector(".mb-join .mb-note");
+      var closed = false, joinText = joinNote.textContent;
+      function applyClosed(v) {                                       // 관리자가 가입 신청을 막아 둔 경우
+        closed = v;
+        sg.disabled = v || busy;
+        joinNote.textContent = v ? "회원가입 신청 닫힘" : joinText;
+      }
+      sdk().then(function (c) { return c.fs.getDoc(c.fs.doc(c.db, "site", "signup")); })
+        .then(function (snap) { applyClosed(snap.exists() && snap.data().closed === true); }).catch(function () {});
       function say(t, ok) { msg.textContent = t || ""; msg.className = "mb-msg" + (t ? (ok ? " ok" : " bad") : ""); }
       function submit(kind) {
         if (busy) return;
-        if (PREVIEW) return say("미리보기에서는 실제 작동 안함", true);   // 모양만 보여줘요
+        if (PREVIEW) return;
         var uid = id.value.trim().toLowerCase(), pass = pw.value;
-        if (!/^[a-z0-9][a-z0-9_.-]{1,18}[a-z0-9]$/.test(uid) || /\.\./.test(uid)) return say(" 아이디는 3~20자 이내의 영문 · 숫자와 _(언더바) . -(하이픈)을 사용하여 작성 바랍니다.");
-        if (pass.length < 6) return say("비밀번호는 6자 이상으로 작성 바랍니다.");
+        if (!/^[a-z0-9][a-z0-9_.-]{1,18}[a-z0-9]$/.test(uid) || /\.\./.test(uid)) return say("아이디는 3~20자 이내의 영문, 숫자, _(언더바), -(하이픈)을 사용하여 작성");
+        if (pass.length < 6) return say("비밀번호 6자 이상");
         busy = true; go.disabled = true; sg.disabled = true; say("처리 중…", true);
         sdk().then(function (c) {
-          return kind === "join" ? c.au.createUserWithEmailAndPassword(c.a, uid + DOM, pass) : c.au.signInWithEmailAndPassword(c.a, uid + DOM, pass);
+          if (kind !== "join") return c.au.signInWithEmailAndPassword(c.a, uid + DOM, pass);
+          return c.fs.getDoc(c.fs.doc(c.db, "site", "signup")).catch(function () { return null; }).then(function (snap) {
+            if (snap && snap.exists() && snap.data().closed === true) { applyClosed(true); throw { code: "app/signup-closed" }; }
+            return c.au.createUserWithEmailAndPassword(c.a, uid + DOM, pass);
+          });
         }).then(function () {
           if (kind === "join") { say("관리자 승인 이후 권한이 부여됩니다.", true); setTimeout(closeModal, 2200); }
           else closeModal();
         }).catch(function (e) { say(errMsg(e)); })
-          .then(function () { busy = false; go.disabled = false; sg.disabled = false; });
+          .then(function () { busy = false; go.disabled = false; sg.disabled = closed; });
       }
       el.addEventListener("keydown", function (e) {                // 입력 중에 스페이스 · 방향키가 캐릭터 페이지 단축키로 새지 않게
         e.stopPropagation();
@@ -451,8 +480,8 @@
       var ref = c.fs.doc(c.db, "members", u.uid);
       return c.fs.getDoc(ref).then(function (snap) {
         if (snap.exists()) return snap.data();
-        var fresh = { loginId: uid, approved: false, charRefs: [], createdAt: c.fs.serverTimestamp() };
-        return c.fs.setDoc(ref, fresh).then(function () { return { loginId: uid, approved: false, charRefs: [] }; });
+        var fresh = { loginId: uid, approved: false, charRefs: [], perms: [], createdAt: c.fs.serverTimestamp() };
+        return c.fs.setDoc(ref, fresh).then(function () { return { loginId: uid, approved: false, charRefs: [], perms: [] }; });
       }).catch(function () { return null; });
     }
 
@@ -481,16 +510,8 @@
           h += '<span class="mb-id">' + esc(uid) + '</span>';
           if (!info) h += '<span class="mb-wait">정보 로딩 실패</span>';
           else if (!info.approved) h += '<span class="mb-wait">승인 대기 중</span>';
-          else if (!refs.length) h += '<span class="mb-wait">캐릭터 배정 대기 중</span>';
-          else {
-            h += '<span class="mb-edit"><button type="button" class="mb-btn on" data-a="edit">편집' + (refs.length > 1 ? ' ▾' : '') + '</button>';
-            if (refs.length > 1 && menuOpen) {
-              h += '<span class="mb-menu">' + refs.map(function (r) {
-                return '<button type="button" data-a="pick" data-ref="' + esc(r) + '">' + esc(charName(r)) + '</button>';
-              }).join("") + '</span>';
-            }
-            h += '</span>';
-          }
+          else if (!refs.length && !permsOf(info).length) h += '<span class="mb-wait">권한 배정 대기 중</span>';
+          else h += '<button type="button" class="mb-btn on" data-a="edit">편집</button>';
         } else if (adminMail() && (user.email || "").toLowerCase() === adminMail()) {
           h += '<button type="button" class="mb-btn on" data-a="admin">편집</button>';
         }
@@ -498,22 +519,19 @@
       }
       box.innerHTML = h;
     }
-    function openEditor(ref) {
-      try { sessionStorage.setItem("member-ref", ref); } catch (e) {}
-      menuOpen = false; paint();
-      location.hash = "#member";
+    /* [편집] : 지금 보고 있는 페이지에 맞는 탭으로 편집기를 열어요 */
+    function openEditor(who) {
+      var r = location.hash.replace(/^#\/?/, "").split(/[?&]/)[0];
+      var tab = { character: "characters", floormaster: "floormasters", other: "others", pair: "pairs", owner: "owner", guest: "__gb" }[r] || "";
+      try { if (tab) sessionStorage.setItem("edit-tab", tab); else sessionStorage.removeItem("edit-tab"); } catch (e) {}
+      location.hash = who === "admin" ? "#admin" : "#member";
     }
     box.addEventListener("click", function (e) {
       var b = e.target.closest("button[data-a]"); if (!b) return;
       var a = b.getAttribute("data-a");
       if (a === "login") openModal();
-      else if (a === "edit") {
-        var refs = refsOf(info);
-        if (refs.length > 1) { menuOpen = !menuOpen; paint(); }      // 담당 캐릭터가 여러 명이면 골라서 열어요
-        else if (refs.length) openEditor(refs[0]);
-      }
-      else if (a === "pick") openEditor(b.getAttribute("data-ref"));
-      else if (a === "admin") location.hash = "#admin";
+      else if (a === "edit") openEditor();
+      else if (a === "admin") openEditor("admin");
       else if (a === "logout") { menuOpen = false; sdk().then(function (c) { return c.au.signOut(c.a); }); }
     });
     document.addEventListener("mousedown", function (e) { if (menuOpen && !e.target.closest(".mb-edit")) { menuOpen = false; paint(); } });
@@ -3692,14 +3710,16 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
       var db = m[1].getFirestore(app);
       return Promise.all([
         m[1].getDoc(m[1].doc(db, "site", "config")),
-        m[1].getDocs(m[1].collection(db, "charEdits")).catch(function () { return null; })
+        m[1].getDocs(m[1].collection(db, "charEdits")).catch(function () { return null; }),
+        m[1].getDocs(m[1].collection(db, "sectionEdits")).catch(function () { return null; })
       ]);
     }).then(function (res) {
       var r = res[0].exists() ? (res[0].data().rev || 0) : 0;
       if (r !== loadedRev) return true;
-      if (!res[1]) return false;
+      if (!res[1] && !res[2]) return false;
       var parts = [];
-      res[1].forEach(function (d) { parts.push(d.id + ":" + (d.data().rev || 0)); });
+      if (res[1]) res[1].forEach(function (d) { parts.push(d.id + ":" + (d.data().rev || 0)); });
+      if (res[2]) res[2].forEach(function (d) { parts.push("s:" + d.id + ":" + (d.data().rev || 0)); });
       parts.sort();
       return parts.join("|") !== loadedSig;
     }).catch(function () { return false; });
