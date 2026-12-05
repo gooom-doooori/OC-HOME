@@ -1960,7 +1960,6 @@
   function renderMembers(panel) {
     panel.appendChild(h('h2', { text: '회원 관리' }));
     panel.appendChild(h('p', { class: 'oha-note', text: '가입신청 목록' }));
-    panel.appendChild(h('p', { class: 'oha-note', text: '캐릭터 연결이 이상할 경우 관리자 문의 요망.' }));
     /* 회원가입 신청 막기 : 체크하면 로그인창의 [회원가입 신청]이 꺼지고, 보안 규칙도 새 가입 정보를 받지 않아요 */
     var blockBox = h('input', { type: 'checkbox', disabled: 'disabled' });
     panel.appendChild(h('div', { class: 'oha-box', style: 'padding:10px 12px;margin:8px 0' }, [
