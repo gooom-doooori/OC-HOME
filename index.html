@@ -14,6 +14,14 @@
   <meta name="twitter:description" content="프리 어드벤처 쯔꾸르 게임 키미가시네를 기반으로 하는 자캐 동맹, ⟦NGDM⟧의 홈페이지 입니다.">
   <meta name="twitter:image" content="https://github.com/gooom-doooori/OC-HOME/blob/main/images/thumbnail.png?raw=true">
   <link rel="icon" href="https://raw.githubusercontent.com/gooom-doooori/OC-HOME/refs/heads/main/images/favicon.png" type="image/x-icon">
+  <!-- 앱으로 설치 (PWA) -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#222222">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="NGDM">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
   <!-- 내용 데이터 (수정은 data.js 에서) -->
   <script src="data.js"></script>
@@ -440,7 +448,7 @@
       function applyClosed(v) {                                       // 관리자가 가입 신청을 막아 둔 경우
         closed = v;
         sg.disabled = v || busy;
-        joinNote.textContent = v ? "회원가입 신청 닫힘" : joinText;
+        joinNote.textContent = v ? "현재 회원가입 신청을 받지 않고 있어요." : joinText;
       }
       sdk().then(function (c) { return c.fs.getDoc(c.fs.doc(c.db, "site", "signup")); })
         .then(function (snap) { applyClosed(snap.exists() && snap.data().closed === true); }).catch(function () {});
@@ -757,6 +765,11 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
         if (cur) cur.remove();
         document.head.appendChild(n);
       }
+
+      /* 모바일 화면(폭 900px 이하)인지 */
+      const MQ_MOB = window.matchMedia("(max-width: 900px)");
+      function isMob() { return MQ_MOB.matches; }
+      const BACK_BTN = '<button type="button" class="dt-back" aria-label="상세 프로필 닫기"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>';
 
       const PAGES = {};
 
@@ -1105,7 +1118,10 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
         const flipEl = document.getElementById("cdFlip");
         const apply = function (ratio) {
           flipEl.style.aspectRatio = String(ratio);
-          if (ratio >= 1) {                       // 가로로 긴 카드
+          if (isMob()) {
+            if (ratio >= 1) { flipEl.style.width = "calc(100vw - 28px)"; flipEl.style.height = "auto"; }
+            else { flipEl.style.height = "min(var(--card-h), calc((100vw - 44px) / " + ratio + "))"; flipEl.style.width = "auto"; }
+          } else if (ratio >= 1) {                       // 가로로 긴 카드
             flipEl.style.width = "min(760px, 52vw, calc(58vh * " + ratio + "))";
             flipEl.style.height = "auto";
           } else {                                // 세로로 긴 카드
@@ -1245,13 +1261,13 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
       }
 
       function hexSVG(items) {
-        const full = document.body.getAttribute("data-chview") === "full";
+        const full = document.body.getAttribute("data-chview") === "full" && !isMob();
         const VW = full ? 180 : 320, VH = full ? 100 : 240;
         const cx = VW / 2, cy = VH / 2, R = full ? 58 : 78;
         const pt = function (i, r) { const a = (-90 + i * 60) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
         const f = function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); };
         let g = "";
-        (document.body.getAttribute("data-chview") === "card" ? [4, 8, 12, 16, 20] : [5, 10, 15, 20]).forEach(function (l) {
+        (!full ? [4, 8, 12, 16, 20] : [5, 10, 15, 20]).forEach(function (l) {
           g += '<polygon class="stt-ring' + (l === 20 ? ' out' : '') + '" points="' + items.map(function (_, i) { return f(pt(i, R * l / 20)); }).join(" ") + '"/>';
         });
         items.forEach(function (_, i) {
@@ -1335,7 +1351,7 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
       function bindStats(ch) {
         const el = statBox.querySelector(".stt");
         if (!el) return;
-        if (document.body.classList.contains("is-flipped")) hexPlay(1500);
+        if (document.body.classList.contains("is-flipped") && !isMob()) hexPlay(1500);
         const toggle = function () {
           statView = statView === "hex" ? "bar" : "hex";
           el.outerHTML = statsBlock(ch, true);
@@ -1397,7 +1413,7 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
 
         detail.innerHTML =
           '<header class="dt-head">' +
-            '<div class="dt-top">' +
+            '<div class="dt-top">' + BACK_BTN +
               '<nav class="dt-tabs">' +
                 '<button class="on" data-tab="profile">' + TABS.profile + '</button>' +
                 '<button data-tab="gallery">' + TABS.gallery + '</button>' +
@@ -1425,6 +1441,9 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
           });
         }
 
+        // 모바일 : 왼쪽 위 화살표로 상세 프로필 닫기
+        const bkBtn = detail.querySelector(".dt-back");
+        if (bkBtn) bkBtn.addEventListener("click", function () { flip(false); });
         // 탭 전환
         detail.querySelectorAll(".dt-tabs button").forEach(function (btn) {
           btn.addEventListener("click", function () {
@@ -1496,7 +1515,7 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
       const statBox = document.getElementById("chStat");
       // 전신 모드: 일러스트 왼쪽 ~ 화면 왼쪽 여백 사이의 빈 공간 가운데에 놓아요 (창 크기에 따라 자동)
       function placeStat() {
-        if (document.body.getAttribute("data-chview") !== "full") { statBox.style.left = ""; return; }
+        if (isMob() || document.body.getAttribute("data-chview") !== "full") { statBox.style.left = ""; return; }
         const img = holder.querySelector(".fb-img");
         if (!img) return;
         // 상세 프로필이 열렸을 때의 무대(왼쪽 40px ~ 46vw) 가운데에 전신 이미지가 서요 → 그 왼쪽 끝에 맞춰 따라가요
@@ -1531,7 +1550,7 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
         document.body.classList.toggle("is-flipped", next);
         if (!next) closeWd();
         if (next !== was) {
-          if (next) hexPlay(1500); else cancelAnimationFrame(hexRaf);
+          if (next) { if (!isMob()) hexPlay(1500); } else cancelAnimationFrame(hexRaf);
         }
         if (next !== was) {
           clearTimeout(morphDelay);
@@ -1837,7 +1856,11 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
         });
         placeWd();
       }
-      onResize = function () { placeWd(); placeStat(); };
+      let lastMob = isMob();
+      onResize = function () {
+        if (isMob() !== lastMob) { lastMob = isMob(); render(current); return; }   // 가로 · 세로 전환 등으로 모바일 ↔ PC 모양이 바뀌면 다시 그려요
+        placeWd(); placeStat();
+      };
       onDocDown = function (e) {
         if (wd.classList.contains("open") && !(e.target.closest && e.target.closest(".wd-btn, .wd-list"))) closeWd();
       };
@@ -1860,7 +1883,7 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
         Array.prototype.forEach.call(tilesBox.querySelectorAll(".ch-tile-row"), function (t) {
           const on = +t.getAttribute("data-i") === i;
           t.classList.toggle("on", on);
-          if (on && t.scrollIntoView) t.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          if (on && t.scrollIntoView) t.scrollIntoView(isMob() ? { block: "nearest", inline: "center", behavior: "smooth" } : { block: "nearest", behavior: "smooth" });
         });
       }
 
@@ -2749,7 +2772,10 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
         const flipEl = document.getElementById("cdFlip");
         const apply = function (ratio) {
           flipEl.style.aspectRatio = String(ratio);
-          if (ratio >= 1) {                       // 가로로 긴 카드
+          if (isMob()) {
+            if (ratio >= 1) { flipEl.style.width = "calc(100vw - 28px)"; flipEl.style.height = "auto"; }
+            else { flipEl.style.height = "min(var(--card-h), calc((100vw - 44px) / " + ratio + "))"; flipEl.style.width = "auto"; }
+          } else if (ratio >= 1) {                       // 가로로 긴 카드
             flipEl.style.width = "min(760px, 52vw, calc(58vh * " + ratio + "))";
             flipEl.style.height = "auto";
           } else {                                // 세로로 긴 카드
@@ -2873,7 +2899,7 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
         document.getElementById("chDetailBg").style.setProperty("--c", cardColor(o.color));
         detail.innerHTML =
           '<header class="dt-head">' +
-            '<div class="dt-top">' +
+            '<div class="dt-top">' + BACK_BTN +
               '<nav class="dt-tabs">' +
                 '<button class="on" data-tab="profile">' + T.profile + '</button>' +
                 '<button data-tab="taste">' + T.taste + '</button>' +
@@ -2891,6 +2917,8 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
             '<section class="dt-pane" data-pane="notice">' + paneNotice + '</section>' +
             '<section class="dt-pane" data-pane="banner">' + paneBanner + '</section>' +
           '</div>';
+        const bkBtn = detail.querySelector(".dt-back");
+        if (bkBtn) bkBtn.addEventListener("click", function () { flip(false); });
         // 배너 코드 복사
         detail.querySelectorAll(".bn-copy").forEach(function (b) {
           b.addEventListener("click", function () {
@@ -3776,6 +3804,12 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
   window.addEventListener("focus", check);
   window.addEventListener("oh-saved", function () { setTimeout(check, 600); });   // 편집기에서 저장한 직후 바로 확인
 })();
+</script>
+<script>
+/* ===== 앱 설치용 서비스 워커 등록 ===== */
+if ("serviceWorker" in navigator && location.protocol !== "file:" && !(window.parent !== window && /[?&]preview=1/.test(location.search))) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+}
 </script>
 </body>
 </html>
