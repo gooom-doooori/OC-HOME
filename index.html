@@ -217,6 +217,12 @@
     <nav class="menu-area">
       <ul class="menu-list" id="menu"></ul>
     </nav>
+
+    <!-- 메뉴 (모바일) -->
+    <nav class="menu-area menu-mobile">
+      <ul class="menu-list" id="menuMob"></ul>
+    </nav>
+    <button type="button" class="menu-fab" id="menuFab" aria-expanded="false" aria-label="메뉴">MENU</button>
   </main>
   </template>
 
@@ -844,6 +850,7 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
             /* ----- 메뉴 그리기 (오른쪽 / 왼쪽 분리) ----- */
       const menuBoxR = document.getElementById("menu");
       const menuBoxL = document.getElementById("menuLeft");
+      const menuBoxM = document.getElementById("menuMob");
       const cnt = { r: 0, l: 0 };      // 각 쪽에서 몇 번째인지
       const total = { r: 0, l: 0 };    // 각 쪽 메뉴 개수
       (S.menus || []).forEach(function (m) { total[m.left ? "l" : "r"]++; });
@@ -870,6 +877,21 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
             '<div class="menu-icon">' + icon + '</div>' +
           '</a>';
         (m.left ? menuBoxL : menuBoxR).appendChild(li);
+        const lm = li.cloneNode(true);
+        lm.classList.remove("is-left");
+        lm.style.setProperty("--i", i);
+        menuBoxM.appendChild(lm);
+      });
+      const homeEl = document.querySelector(".home");
+      const fab = document.getElementById("menuFab");
+      function setMenu(on) {
+        homeEl.classList.toggle("menu-open", on);
+        fab.setAttribute("aria-expanded", on ? "true" : "false");
+        fab.textContent = on ? "CLOSE" : "MENU";
+      }
+      fab.addEventListener("click", function () { setMenu(!homeEl.classList.contains("menu-open")); });
+      homeEl.addEventListener("click", function (e) {
+        if (homeEl.classList.contains("menu-open") && !e.target.closest(".menu-fab, .menu-mobile .menu-link")) setMenu(false);
       });
       };
 
@@ -1429,6 +1451,7 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
             '<section class="dt-pane" data-pane="gallery">' + paneGallery + '</section>' +
             '<section class="dt-pane" data-pane="relation">' + paneRelation + '</section>' +
           '</div>';
+        dockStat();
 
 
         // 본명 표시 캐릭터: 상세가 열릴 때 가명 → 본명으로 바뀌어요
@@ -1513,6 +1536,20 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
       const holder = document.getElementById("chHolder");
       const tilesBox = document.getElementById("chTilesIn");
       const statBox = document.getElementById("chStat");
+      const statHome = statBox.parentNode;
+      // 모바일에서는 스테이터스를 상세 프로필의 프로필 항목 아래로 옮깁니다
+      function dockStat() {
+        if (isMob()) {
+          const pane = detail.querySelector('.dt-pane[data-pane="profile"]');
+          if (!pane) return;
+          const dl = pane.querySelector(".dt-list");
+          if (dl) dl.insertAdjacentElement("afterend", statBox); else pane.insertBefore(statBox, pane.firstChild);
+          statBox.classList.add("in-detail");
+        } else {
+          statBox.classList.remove("in-detail");
+          if (statBox.parentNode !== statHome) statHome.appendChild(statBox);
+        }
+      }
       // 전신 모드: 일러스트 왼쪽 ~ 화면 왼쪽 여백 사이의 빈 공간 가운데에 놓아요 (창 크기에 따라 자동)
       function placeStat() {
         if (isMob() || document.body.getAttribute("data-chview") !== "full") { statBox.style.left = ""; return; }
@@ -1581,7 +1618,7 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
       let view = "card";            // 지금 보기: "card" | "full"
       let spinning = false;
       const viewBox = document.getElementById("chView");
-      viewBox.innerHTML = '<span class="vw-thumb"></span><span class="vw-l">CARD</span><span class="vw-l">FULL</span>';
+      viewBox.innerHTML = '<span class="vw-thumb"></span><span class="vw-l"><span class="vw-t">CARD</span><svg class="vw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M5.8 16.2c.6-1.5 1.8-2.3 3.2-2.3s2.6.8 3.2 2.3M14.5 10h4M14.5 13.5h3"/></svg></span><span class="vw-l"><span class="vw-t">FULL</span><svg class="vw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6.5" r="3"/><path d="M6.5 21v-3a5 5 0 0 1 5-5h1a5 5 0 0 1 5 5v3"/></svg></span>';
 
       // 전신 일러스트가 있는 캐릭터만 전신 보기가 돼요 (없으면 카드로 보여요)
       function modeOf(ch) { return (view === "full" && ch && curBody(ch)) ? "full" : "card"; }
@@ -1725,7 +1762,7 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
         if (!on) return;
         placeWd();
         const lst = wd.querySelector(".wd-list"), cur = wd.querySelector(".wd-thumb.on");
-        if (lst && cur) lst.scrollTop = Math.max(0, cur.parentNode.offsetTop - 60);
+        if (lst && cur) { lst.scrollTop = Math.max(0, cur.parentNode.offsetTop - 60); lst.scrollLeft = Math.max(0, cur.parentNode.offsetLeft - 40); }
         slantWd();
       }
       function closeWd() { wdSetOpen(false); }
@@ -2008,12 +2045,18 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
       // 왼쪽 타일 만들기
       let k = 0;
       groups.forEach(function (g) {
+        const gw = document.createElement("div");
+        gw.className = "ch-grp-w" + (g.name ? "" : " nn");
+        const gi = document.createElement("div");
+        gi.className = "ch-grp-in";
         if (g.name) {
           const hd = document.createElement("div");
           hd.className = "ch-group";
           hd.innerHTML = "<span>" + g.name + "</span>";
-          tilesBox.appendChild(hd);
+          gw.appendChild(hd);
         }
+        gw.appendChild(gi);
+        tilesBox.appendChild(gw);
         g.items.forEach(function (i) {
           const ch = list[i];
           const num = String(i + 1 + OFFSET).padStart(2, "0");
@@ -2029,7 +2072,7 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
               '<span class="ch-tile-name"><b>' + plainName(cardName(ch)) + '</b><small>' + cardNameEn(ch) + '</small></span>' +
             '</span>';
           row.addEventListener("click", function () { enter(i); });
-          tilesBox.appendChild(row);
+          gi.appendChild(row);
           k++;
         });
       });
