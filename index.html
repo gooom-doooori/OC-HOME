@@ -409,7 +409,7 @@
       var c = list && list[+m[2] - 1];
       return ref + " · " + (c ? (plain(c.name) || "(이름 없음)") : "(없는 캐릭터)");
     }
-    function errMsg(e) {
+   function errMsg(e) {
       var c = (e && e.code) || "";
       if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return "아이디 또는 비밀번호가 맞지 않아요.";
       if (/email-already-in-use/.test(c)) return "사용 중인 아이디";
@@ -448,7 +448,7 @@
       function applyClosed(v) {                                       // 관리자가 가입 신청을 막아 둔 경우
         closed = v;
         sg.disabled = v || busy;
-        joinNote.textContent = v ? "현재 회원가입 신청을 받지 않고 있어요." : joinText;
+        joinNote.textContent = v ? "회원 가입 신청 닫힘" : joinText;
       }
       sdk().then(function (c) { return c.fs.getDoc(c.fs.doc(c.db, "site", "signup")); })
         .then(function (snap) { applyClosed(snap.exists() && snap.data().closed === true); }).catch(function () {});
@@ -516,7 +516,7 @@
         var uid = idOf(user.email), refs = refsOf(info);
         if (uid) {
           h += '<span class="mb-id">' + esc(uid) + '</span>';
-          if (!info) h += '<span class="mb-wait">정보 로딩 실패</span>';
+          if (!info) h += '<span class="mb-wait">정보를 불러오지 못했어요</span>';
           else if (!info.approved) h += '<span class="mb-wait">승인 대기 중</span>';
           else if (!refs.length && !permsOf(info).length) h += '<span class="mb-wait">권한 배정 대기 중</span>';
           else h += '<button type="button" class="mb-btn on" data-a="edit">편집</button>';
@@ -1530,6 +1530,20 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
         const overlap = 24;                                    // 전신 이미지와 아주 살짝 겹치게
         statBox.style.left = Math.max(12, imgLeft - statBox.offsetWidth + overlap) + "px";
       }
+      // 모바일 : 화면이 낮아 카드가 들어갈 자리가 모자라면, 카드 모양은 그대로 두고 전체를 줄여서 맞춰요
+      function fitCard() {
+        holder.style.zoom = "";
+        holder.style.removeProperty("--card-h");
+        if (!isMob()) return;
+        const t = holder.getAttribute("data-type");
+        if (t !== "id" && t !== "wanted" && t !== "custom") return;
+        const stage = holder.parentElement;
+        const avail = (stage ? stage.clientHeight : 0) - 14;
+        if (avail > 0 && avail < 380) {
+          holder.style.zoom = String(avail / 380);
+          holder.style.setProperty("--card-h", "380px");
+        }
+      }
       function renderStat(ch) {
         const html = statsBlock(ch);
         statBox.style.setProperty("--c", cardColor(ch.color));
@@ -1615,6 +1629,7 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
           if (fimg) fimg.addEventListener("load", placeStat);
           drawSd(ch, mode);
           placeStat();
+          fitCard();
           return;
         }
         const type = ["id", "ticket", "wanted", "custom"].indexOf(ch.type) > -1 ? ch.type : "id";
@@ -1636,6 +1651,7 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
         if (type === "custom") sizeCustom(ch);
         drawSd(ch, mode);
         placeStat();
+        fitCard();
       }
 
       // 토글을 누르면: 카드가 빙글 돌면서 전신 ↔ 카드로 바뀌어요
@@ -1859,7 +1875,7 @@ const TITLES = { home: "", character: "Character", floormaster: "Floormaster", o
       let lastMob = isMob();
       onResize = function () {
         if (isMob() !== lastMob) { lastMob = isMob(); render(current); return; }   // 가로 · 세로 전환 등으로 모바일 ↔ PC 모양이 바뀌면 다시 그려요
-        placeWd(); placeStat();
+        placeWd(); placeStat(); fitCard();
       };
       onDocDown = function (e) {
         if (wd.classList.contains("open") && !(e.target.closest && e.target.closest(".wd-btn, .wd-list"))) closeWd();
